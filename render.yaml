@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: lectio
+    runtime: node
+    plan: free
+    buildCommand: echo "No build step"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: ANTHROPIC_API_KEY
+        sync: false

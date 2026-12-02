@@ -1,0 +1,13 @@
+{
+  "name": "lectio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lectio, a King James Bible reader with a daily verse, quiz, prayers and reminders.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
