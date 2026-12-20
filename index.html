@@ -366,9 +366,24 @@ let progress = store.get("scripture-progress", {});
 const chKey = (b, c) => b + " " + c;
 const isRead = (b, c) => !!progress[chKey(b, c)];
 const readIn = books => POS.filter(p => books.includes(p.book) && isRead(p.book, p.ch)).length;
+const dayKey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+// Consecutive days with a chapter marked read, counting back from today (or yesterday if today has none yet).
+function streak() {
+  const days = new Set(store.get("lectio-days", []));
+  const d = new Date();
+  if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 function toggleRead(b, c) {
   const k = chKey(b, c);
-  if (progress[k]) delete progress[k]; else progress[k] = true;
+  if (progress[k]) delete progress[k];
+  else {
+    progress[k] = true;
+    const days = store.get("lectio-days", []);
+    if (!days.includes(dayKey(new Date()))) store.set("lectio-days", [...days, dayKey(new Date())]);
+  }
   store.set("scripture-progress", progress);
   render();
 }
@@ -626,7 +641,7 @@ let runId = 0;         // changes on every start or stop, so old callbacks do no
 let currentU = null;   // keeps the utterance alive so the browser doesn't drop its end event
 let keepAlive = null;
 const RATES = [0.75, 1, 1.25, 1.5, 2];
-let voiceName = store.get("lectio-voice", null);
+let voiceName = store.get("lectio-voice", "preset:female");
 let rate = store.get("lectio-rate", 1);
 function voiceList() {
   try {
@@ -634,7 +649,19 @@ function voiceList() {
       (/^en/i.test(b.lang) - /^en/i.test(a.lang)) || a.name.localeCompare(b.name));
   } catch { return []; }
 }
-const pickVoice = () => voiceList().find(v => v.name === voiceName) || voiceList().find(v => /^en/i.test(v.lang)) || null;
+const VOICE_PRESETS = {
+  female: /samantha|karen|serena|zira|aria|jenny|moira|tessa|victoria|google uk english female|female/i,
+  male: /daniel|alex|fred|tom|david|google uk english male|male|oliver|arthur/i
+};
+// The first English voice matching a preset; falls back to any English voice.
+function presetVoice(kind) {
+  const en = voiceList().filter(v => /^en/i.test(v.lang));
+  return en.find(v => VOICE_PRESETS[kind].test(v.name)) || en[0] || null;
+}
+const pickVoice = () => {
+  if (voiceName && voiceName.startsWith("preset:")) return presetVoice(voiceName.slice(7));
+  return voiceList().find(v => v.name === voiceName) || presetVoice("female");
+};
 function stopSpeech() {
   const was = speaking;
   runId++;
@@ -704,7 +731,7 @@ function renderBible(main) {
   const fill = el("span");
   fill.style.width = pct + "%";
   bar.append(fill);
-  titles.append(bar, el("p", "meta", readIn(ORDER) + " of " + POS.length + " chapters read · " + pct + "% of the Bible"));
+  titles.append(bar, el("p", "meta", readIn(ORDER) + " of " + POS.length + " chapters read · " + pct + "% of the Bible" + (streak() ? " · " + streak() + "-day streak" : "")));
 
   const ctrl = el("div", "head-ctrl");
   const bookSel = el("select", "field bookpick");
@@ -739,9 +766,10 @@ function renderBible(main) {
     const voiceSel = el("select", "field");
     voiceSel.setAttribute("aria-label", "Voice");
     const voices = voiceList();
+    voiceSel.append(new Option("Woman", "preset:female"), new Option("Man", "preset:male"));
     if (!voices.length) voiceSel.append(new Option("Default voice", ""));
     voices.forEach(v => voiceSel.append(new Option(v.name + " (" + v.lang + ")", v.name)));
-    voiceSel.value = voices.some(v => v.name === voiceName) ? voiceName : "";
+    voiceSel.value = voiceName || "preset:female";
     voiceSel.onchange = () => { voiceName = voiceSel.value || null; store.set("lectio-voice", voiceName); };
     const rateSel = el("select", "field");
     rateSel.setAttribute("aria-label", "Speed");
