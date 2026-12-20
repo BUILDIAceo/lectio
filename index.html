@@ -271,23 +271,34 @@ body::before {
 /* Reading font choice (Settings) */
 body.font-atkinson { --serif: "Atkinson Hyperlegible", Arial, sans-serif; --sans: "Atkinson Hyperlegible", Arial, sans-serif; letter-spacing: .02em; word-spacing: .06em; }
 body.font-lexend { --serif: "Lexend", Arial, sans-serif; --sans: "Lexend", Arial, sans-serif; letter-spacing: .01em; word-spacing: .04em; }
-/* Colour-blind friendly highlights (Okabe-Ito palette) */
-body.cvd {
-  --mark-yellow: rgba(240, 228, 66, 0.8);
-  --mark-green: rgba(86, 180, 233, 0.6);
-  --mark-blue: rgba(0, 114, 178, 0.42);
-  --mark-pink: rgba(230, 159, 0, 0.6);
-}
-body.cvd .hl.green { background: var(--mark-green); }
-body.cvd .hl.blue { background: var(--mark-blue); }
-body.cvd .hl.pink { background: var(--mark-pink); }
-body.cvd .dot.green, body.cvd .swatch.green { background: #56b4e9; }
-body.cvd .dot.blue, body.cvd .swatch.blue { background: #0072b2; }
-body.cvd .dot.pink, body.cvd .swatch.pink { background: #e69f00; }
-body.cvd .hlrow[data-c="green"] { border-left-color: #56b4e9; }
-body.cvd .hlrow[data-c="blue"] { border-left-color: #0072b2; }
-body.cvd .hlrow[data-c="pink"] { border-left-color: #e69f00; }
-body.cvd .hlrow[data-c="yellow"] { border-left-color: #d6c900; }
+/* Colour-vision palettes (Settings). Each keeps highlight colours distinct for one type of colour blindness. */
+body.cvd-rg { --mark-yellow: rgba(240,228,66,0.8); --mark-green: rgba(86,180,233,0.6); --mark-blue: rgba(0,114,178,0.42); --mark-pink: rgba(230,159,0,0.6); }
+body.cvd-rg .dot.yellow, body.cvd-rg .swatch.yellow { background: #f0e442; }
+body.cvd-rg .hlrow[data-c="yellow"] { border-left-color: #f0e442; }
+body.cvd-rg .dot.green, body.cvd-rg .swatch.green { background: #56b4e9; }
+body.cvd-rg .hlrow[data-c="green"] { border-left-color: #56b4e9; }
+body.cvd-rg .dot.blue, body.cvd-rg .swatch.blue { background: #0072b2; }
+body.cvd-rg .hlrow[data-c="blue"] { border-left-color: #0072b2; }
+body.cvd-rg .dot.pink, body.cvd-rg .swatch.pink { background: #e69f00; }
+body.cvd-rg .hlrow[data-c="pink"] { border-left-color: #e69f00; }
+body.cvd-by { --mark-yellow: rgba(213,94,0,0.55); --mark-green: rgba(204,121,167,0.6); --mark-blue: rgba(51,51,51,0.45); --mark-pink: rgba(153,153,153,0.55); }
+body.cvd-by .dot.yellow, body.cvd-by .swatch.yellow { background: #d55e00; }
+body.cvd-by .hlrow[data-c="yellow"] { border-left-color: #d55e00; }
+body.cvd-by .dot.green, body.cvd-by .swatch.green { background: #cc79a7; }
+body.cvd-by .hlrow[data-c="green"] { border-left-color: #cc79a7; }
+body.cvd-by .dot.blue, body.cvd-by .swatch.blue { background: #333333; }
+body.cvd-by .hlrow[data-c="blue"] { border-left-color: #333333; }
+body.cvd-by .dot.pink, body.cvd-by .swatch.pink { background: #999999; }
+body.cvd-by .hlrow[data-c="pink"] { border-left-color: #999999; }
+body.cvd-mono { --mark-yellow: rgba(230,230,230,0.9); --mark-green: rgba(179,179,179,0.75); --mark-blue: rgba(128,128,128,0.6); --mark-pink: rgba(77,77,77,0.5); }
+body.cvd-mono .dot.yellow, body.cvd-mono .swatch.yellow { background: #e6e6e6; }
+body.cvd-mono .hlrow[data-c="yellow"] { border-left-color: #e6e6e6; }
+body.cvd-mono .dot.green, body.cvd-mono .swatch.green { background: #b3b3b3; }
+body.cvd-mono .hlrow[data-c="green"] { border-left-color: #b3b3b3; }
+body.cvd-mono .dot.blue, body.cvd-mono .swatch.blue { background: #808080; }
+body.cvd-mono .hlrow[data-c="blue"] { border-left-color: #808080; }
+body.cvd-mono .dot.pink, body.cvd-mono .swatch.pink { background: #4d4d4d; }
+body.cvd-mono .hlrow[data-c="pink"] { border-left-color: #4d4d4d; }
 /* Settings tab */
 .opt-group { margin-bottom: 22px; }
 .opt-group h3 { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 8px; }
@@ -371,11 +382,14 @@ const TRANSLATIONS = {
 let trKey = store.get("lectio-translation", "kjv");
 let fontChoice = store.get("scripture-font", "standard");
 let cvdChoice = store.get("scripture-cvd", "standard");
+if (cvdChoice === "cvd") cvdChoice = "rg";
+if (!["standard", "rg", "by", "mono"].includes(cvdChoice)) cvdChoice = "standard";
 function applySettings() {
   const b = document.body;
   b.classList.remove("font-atkinson", "font-lexend");
   if (fontChoice === "atkinson" || fontChoice === "lexend") b.classList.add("font-" + fontChoice);
-  b.classList.toggle("cvd", cvdChoice === "cvd");
+  ["rg", "by", "mono"].forEach(k => b.classList.remove("cvd-" + k));
+  if (cvdChoice !== "standard") b.classList.add("cvd-" + cvdChoice);
 }
 if (!TRANSLATIONS[trKey]) trKey = "kjv";
 const trName = () => TRANSLATIONS[trKey].full;
@@ -1432,10 +1446,10 @@ function renderSettings(main) {
     fontChoice,
     key => { fontChoice = key; store.set("scripture-font", key); applySettings(); render(); }));
   main.append(optGroup("Colour vision",
-    [["standard", "Standard colours"], ["cvd", "Colour-blind friendly"]],
+    [["standard", "Standard"], ["rg", "Red-green"], ["by", "Blue-yellow"], ["mono", "Greyscale"]],
     cvdChoice,
     key => { cvdChoice = key; store.set("scripture-cvd", key); applySettings(); render(); }));
-  main.append(el("p", "opt-note", "Colour-blind friendly highlights use a palette that stays distinct for red-green colour blindness."));
+  main.append(el("p", "opt-note", "Red-green covers protanopia and deuteranopia, blue-yellow covers tritanopia, and greyscale covers complete colour blindness. Highlights keep the same order of colours in each palette."));
 }
 
 function renderMarks(main) {
