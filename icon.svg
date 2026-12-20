@@ -16,6 +16,6 @@
   <rect width="512" height="512" rx="112" fill="#fffdf6"/>
   <rect width="512" height="512" rx="112" fill="url(#glow1)"/>
   <rect width="512" height="512" rx="112" fill="url(#glow2)"/>
-  <!-- Latin cross -->
-  <path d="M226 110 H286 V226 H380 V286 H286 V402 H226 V286 H132 V226 H226 Z" fill="url(#gold)"/>
+  <!-- Latin cross: longer lower stem, crossbar set high -->
+  <path d="M226 84 H286 V176 H370 V236 H286 V430 H226 V236 H142 V176 H226 Z" fill="url(#gold)"/>
 </svg>
