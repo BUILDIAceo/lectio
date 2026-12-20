@@ -24,7 +24,10 @@ const FILES = {
   "/bible-bbe.js": ["bible-bbe.js", "text/javascript; charset=utf-8"],
   "/bible-web.js": ["bible-web.js", "text/javascript; charset=utf-8"],
   "/bible-darby.js": ["bible-darby.js", "text/javascript; charset=utf-8"],
-  "/bible-erv.js": ["bible-erv.js", "text/javascript; charset=utf-8"]
+  "/bible-erv.js": ["bible-erv.js", "text/javascript; charset=utf-8"],
+  "/icon.svg": ["icon.svg", "image/svg+xml"],
+  "/icon-512.png": ["icon-512.png", "image/png"],
+  "/apple-touch-icon.png": ["apple-touch-icon.png", "image/png"]
 };
 
 const hits = new Map(); // ip -> { n, reset }
@@ -97,7 +100,7 @@ const server = http.createServer((req, res) => {
       if (err) return send(res, 404, "Not found", { "content-type": "text/plain" });
       send(res, 200, buf, {
         "content-type": type,
-        "cache-control": file.startsWith("bible") ? "public, max-age=86400" : "no-cache"
+        "cache-control": file.startsWith("bible") || file.startsWith("icon") || file.startsWith("apple") ? "public, max-age=86400" : "no-cache"
       });
     });
   }
