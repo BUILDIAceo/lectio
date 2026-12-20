@@ -21,6 +21,9 @@
   --mark-blue: rgba(37, 99, 235, 0.5);
   --mark-pink: rgba(219, 39, 119, 0.5);
   --bg-art: #fffdf6;
+  --glass-hover: rgba(255, 255, 255, 0.7);
+  --ok-bg: #bbf7d0;
+  --bad-bg: #fecaca;
   --serif: "Literata", Georgia, "Times New Roman", serif;
   --sans: "Literata", Georgia, "Times New Roman", serif;
   color-scheme: light;
@@ -99,7 +102,7 @@ button, select, input { font: inherit; color: inherit; }
 .head-ctrl { display: flex; gap: 8px; flex-wrap: wrap; }
 .verses { display: grid; gap: 2px; max-width: 70ch; }
 .verse { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; padding: 12px 14px; border-radius: 14px; transition: background .2s; }
-.verse:hover { background: rgba(255, 255, 255, 0.7); }
+.verse:hover { background: var(--glass-hover); }
 .num { grid-column: 1; grid-row: 1; font: italic 500 14px/1 var(--serif); color: var(--muted); text-align: right; padding-top: 8px; font-variant-numeric: oldstyle-nums; }
 .text {
   grid-column: 2; grid-row: 1; margin: 0; font: 400 19px/1.8 var(--serif); color: var(--gold);
@@ -197,15 +200,15 @@ body::before {
 }
 /* Search results, quiz and focus */
 .result[role="button"] { cursor: pointer; border-radius: 12px; padding-left: 10px; padding-right: 10px; transition: background .2s; }
-.result[role="button"]:hover { background: rgba(255, 255, 255, 0.6); }
+.result[role="button"]:hover { background: var(--glass-hover); }
 .flash { animation: flash 2.4s ease-out; }
 @keyframes flash { from { background: var(--mark-yellow); } to { background: transparent; } }
 .verse-line { font: italic 500 24px/1.5 var(--serif); margin: 14px 0 0; color: var(--gold); text-wrap: balance; }
 .opts { display: grid; gap: 8px; margin-top: 16px; max-width: 560px; }
 .opt { display: block; width: 100%; text-align: left; padding: 12px 16px; border-radius: 14px; background: var(--glass-strong); border: 1px solid var(--glass-edge); cursor: pointer; color: var(--ink); font-weight: 500; }
 .opt:disabled { cursor: default; }
-.opt.right { background: #bbf7d0; }
-.opt.wrong { background: #fecaca; }
+.opt.right { background: var(--ok-bg); }
+.opt.wrong { background: var(--bad-bg); }
 .quiz-row { display: flex; gap: 12px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
 /* Easing: tabs and buttons glide, the page rises in */
 .tab, .btn, .book-btn, .field {
@@ -324,6 +327,20 @@ body.cvd-mono .hlrow mark.hl.yellow.strong { background: var(--mark-yellow); }
 body.cvd-mono .hlrow mark.hl.green.strong { background: var(--mark-green); }
 body.cvd-mono .hlrow mark.hl.blue.strong { background: var(--mark-blue); }
 body.cvd-mono .hlrow mark.hl.pink.strong { background: var(--mark-pink); }
+/* Dark theme (Settings > Appearance). Applied through the body class "dark". */
+body.dark {
+  --ink: #ece3cf; --gold: #e9b24a; --accent: #e9b24a; --muted: #b3a78a;
+  --glass: rgba(30, 26, 20, 0.72); --glass-strong: rgba(40, 35, 27, 0.92); --glass-edge: rgba(255, 240, 200, 0.14);
+  --shadow: rgba(0, 0, 0, 0.5); --bg-art: #15120d; --glass-hover: rgba(255, 255, 255, 0.06);
+  --ok-bg: rgba(34, 197, 94, 0.28); --bad-bg: rgba(239, 68, 68, 0.28);
+}
+body.dark::before { display: none; }
+body.dark .btn[aria-pressed="true"]:not(.read-btn), body.dark .read-btn[aria-pressed="true"], body.dark .remind-row .btn[aria-pressed="true"] { color: #1b1200; }
+body.dark .verse.speaking .text, body.dark .text mark.hl, body.dark .hlrow mark.hl.strong { color: #1b1200; }
+/* Colour-vision palettes keep their contrast on dark backgrounds */
+body.dark.cvd-rg { --accent: #56b4e9; --gold: #56b4e9; }
+body.dark.cvd-by, body.dark.cvd-mono { --accent: #e6e6e6; --gold: #e6e6e6; }
+body.dark.cvd-rg, body.dark.cvd-by, body.dark.cvd-mono { --ink: #f2f2f2; }
 /* Settings tab */
 .opt-group { margin-bottom: 22px; }
 .opt-group h3 { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 8px; }
@@ -406,6 +423,10 @@ const TRANSLATIONS = {
 };
 let trKey = store.get("lectio-translation", "kjv");
 let fontChoice = store.get("scripture-font", "standard");
+let themeChoice = store.get("scripture-theme", "system");
+if (!["system", "light", "dark"].includes(themeChoice)) themeChoice = "system";
+const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function isDark() { return themeChoice === "dark" || (themeChoice === "system" && !!(darkQuery && darkQuery.matches)); }
 let cvdChoice = store.get("scripture-cvd", "standard");
 if (cvdChoice === "cvd") cvdChoice = "rg";
 if (!["standard", "rg", "by", "mono"].includes(cvdChoice)) cvdChoice = "standard";
@@ -413,6 +434,8 @@ function applySettings() {
   const b = document.body;
   b.classList.remove("font-atkinson", "font-lexend");
   if (fontChoice === "atkinson" || fontChoice === "lexend") b.classList.add("font-" + fontChoice);
+  b.classList.toggle("dark", isDark());
+  document.documentElement.style.colorScheme = isDark() ? "dark" : "light";
   ["rg", "by", "mono"].forEach(k => b.classList.remove("cvd-" + k));
   if (cvdChoice !== "standard") b.classList.add("cvd-" + cvdChoice);
 }
@@ -434,6 +457,7 @@ function fillBible(data) {
 }
 fillBible(window.__KJV__);
 applySettings();
+if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", () => { if (themeChoice === "system") { applySettings(); render(); } });
 const loadedTr = { kjv: true };
 function useTranslation(key, done) {
   const t = TRANSLATIONS[key];
@@ -1466,6 +1490,10 @@ function renderSettings(main) {
     key => useTranslation(key, err => { if (err) status.textContent = err; else render(); })));
   const full = el("p", "opt-note", "Showing: " + trName() + ".");
   main.append(full, status);
+  main.append(optGroup("Appearance",
+    [["system", "Match system"], ["light", "Light"], ["dark", "Dark"]],
+    themeChoice,
+    key => { themeChoice = key; store.set("scripture-theme", key); applySettings(); render(); }));
   main.append(optGroup("Reading font",
     [["standard", "Standard"], ["atkinson", "Dyslexia-friendly (Atkinson)"], ["lexend", "Dyslexia-friendly (Lexend)"]],
     fontChoice,
