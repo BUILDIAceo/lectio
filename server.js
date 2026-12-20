@@ -19,7 +19,9 @@ const PROVIDERS = [
 const FILES = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/index.html": ["index.html", "text/html; charset=utf-8"],
-  "/bible.js": ["bible.js", "text/javascript; charset=utf-8"]
+  "/bible.js": ["bible.js", "text/javascript; charset=utf-8"],
+  "/bible-asv.js": ["bible-asv.js", "text/javascript; charset=utf-8"],
+  "/bible-bbe.js": ["bible-bbe.js", "text/javascript; charset=utf-8"]
 };
 
 const hits = new Map(); // ip -> { n, reset }
@@ -92,7 +94,7 @@ const server = http.createServer((req, res) => {
       if (err) return send(res, 404, "Not found", { "content-type": "text/plain" });
       send(res, 200, buf, {
         "content-type": type,
-        "cache-control": file === "bible.js" ? "public, max-age=86400" : "no-cache"
+        "cache-control": file.startsWith("bible") ? "public, max-age=86400" : "no-cache"
       });
     });
   }

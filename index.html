@@ -284,7 +284,7 @@ body::before {
   <aside class="glass side" id="side"></aside>
   <main class="glass reader" id="main"></main>
 </div>
-<p class="foot">Text: King James Version (public domain). Tap a verse for an overview. Select words to highlight them.</p>
+<p class="foot" id="foot">Text: King James Version. Tap a verse for an overview. Select words to highlight them.</p>
 
 <div class="hlbar glass" id="hlbar" hidden role="toolbar" aria-label="Highlight selection">
   <span class="eyebrow">Highlight</span>
@@ -330,18 +330,42 @@ const el = (tag, cls, text) => {
 };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
-// Public-domain King James text, embedded.
-const KJV = window.__KJV__;
+// Public-domain translations. The King James text is embedded; the others load on demand.
+const TRANSLATIONS = {
+  kjv: { label: "King James", full: "King James Version", file: null, global: "__KJV__" },
+  asv: { label: "American Standard", full: "American Standard Version (1901)", file: "bible-asv.js", global: "__BIBLE_ASV__" },
+  bbe: { label: "Basic English", full: "Bible in Basic English", file: "bible-bbe.js", global: "__BIBLE_BBE__" }
+};
+let trKey = store.get("lectio-translation", "kjv");
+if (!TRANSLATIONS[trKey]) trKey = "kjv";
+const trName = () => TRANSLATIONS[trKey].full;
 
 const OT_COUNT = 39;
-const ORDER = [], CHAPTERS = {}, TESTAMENT = {};
-KJV.forEach((b, i) => {
-  ORDER.push(b.name);
-  CHAPTERS[b.name] = b.chapters;
-  TESTAMENT[b.name] = i < OT_COUNT ? "ot" : "nt";
-});
-const POS = [];
-ORDER.forEach(b => { for (let c = 1; c <= CHAPTERS[b].length; c++) POS.push({ book: b, ch: c }); });
+const ORDER = [], CHAPTERS = {}, TESTAMENT = {}, POS = [];
+function fillBible(data) {
+  ORDER.length = 0; POS.length = 0;
+  Object.keys(CHAPTERS).forEach(k => delete CHAPTERS[k]);
+  Object.keys(TESTAMENT).forEach(k => delete TESTAMENT[k]);
+  data.forEach((b, i) => {
+    ORDER.push(b.name);
+    CHAPTERS[b.name] = b.chapters;
+    TESTAMENT[b.name] = i < OT_COUNT ? "ot" : "nt";
+  });
+  ORDER.forEach(b => { for (let c = 1; c <= CHAPTERS[b].length; c++) POS.push({ book: b, ch: c }); });
+}
+fillBible(window.__KJV__);
+const loadedTr = { kjv: true };
+function useTranslation(key, done) {
+  const t = TRANSLATIONS[key];
+  if (!t) return;
+  const apply = () => { trKey = key; store.set("lectio-translation", key); fillBible(window[t.global]); done && done(); };
+  if (loadedTr[key]) return apply();
+  const sc = document.createElement("script");
+  sc.src = t.file;
+  sc.onload = () => { loadedTr[key] = true; apply(); };
+  sc.onerror = () => done && done("Could not load this translation.");
+  document.body.append(sc);
+}
 
 // Books in each sub-tab of the Bible tab.
 function subBooks(s) {
@@ -642,6 +666,7 @@ let currentU = null;   // keeps the utterance alive so the browser doesn't drop 
 let keepAlive = null;
 const RATES = [0.75, 1, 1.25, 1.5, 2];
 let voiceName = store.get("lectio-voice", "preset:female");
+if (voiceName !== "preset:female" && voiceName !== "preset:male") voiceName = "preset:female";
 let rate = store.get("lectio-rate", 1);
 function voiceList() {
   try {
@@ -765,12 +790,9 @@ function renderBible(main) {
     ctrl.append(listen);
     const voiceSel = el("select", "field");
     voiceSel.setAttribute("aria-label", "Voice");
-    const voices = voiceList();
     voiceSel.append(new Option("Woman", "preset:female"), new Option("Man", "preset:male"));
-    if (!voices.length) voiceSel.append(new Option("Default voice", ""));
-    voices.forEach(v => voiceSel.append(new Option(v.name + " (" + v.lang + ")", v.name)));
-    voiceSel.value = voiceName || "preset:female";
-    voiceSel.onchange = () => { voiceName = voiceSel.value || null; store.set("lectio-voice", voiceName); };
+    voiceSel.value = voiceName;
+    voiceSel.onchange = () => { voiceName = voiceSel.value; store.set("lectio-voice", voiceName); };
     const rateSel = el("select", "field");
     rateSel.setAttribute("aria-label", "Speed");
     RATES.forEach(r => rateSel.append(new Option(r + "×", String(r))));
@@ -778,7 +800,12 @@ function renderBible(main) {
     rateSel.onchange = () => { rate = Number(rateSel.value); store.set("lectio-rate", rate); };
     ctrl.append(voiceSel, rateSel);
   }
-  ctrl.append(bookSel, sel, readBtn);
+  const trSel = el("select", "field");
+  trSel.setAttribute("aria-label", "Translation");
+  Object.keys(TRANSLATIONS).forEach(k => trSel.append(new Option(TRANSLATIONS[k].label, k)));
+  trSel.value = trKey;
+  trSel.onchange = () => useTranslation(trSel.value, err => { if (err) { trSel.value = trKey; $("foot").textContent = err; } else render(); });
+  ctrl.append(trSel, bookSel, sel, readBtn);
   head.append(titles, ctrl);
   main.append(head);
 
@@ -906,7 +933,7 @@ function reflect(v, out, btn) {
   btn.disabled = true;
   out.textContent = "Thinking…";
   const prompt =
-    "Give a short, warm reflection (at most 90 words, plain prose, no lists) on this Bible verse (King James Version) for someone starting their day.\n\n" +
+    "Give a short, warm reflection (at most 90 words, plain prose, no lists) on this Bible verse (" + trName() + ") for someone starting their day.\n\n" +
     ref(v.b, v.c, v.n) + ": \"" + v.t + "\"";
   askAI(prompt, {
     modelTier: "quick",
@@ -1400,6 +1427,7 @@ function render() {
     focusVerse = null;
   }
   const hiCount = hlEntries().length;
+  $("foot").textContent = "Text: " + trName() + ". Tap a verse for an overview. Select words to highlight them.";
   $("count").textContent = hiCount + " highlight" + (hiCount === 1 ? "" : "s");
 }
 
@@ -1434,7 +1462,7 @@ function openOverview(b, c, n, text, anchorEl, isPassage) {
   overviewCtl = new AbortController();
   const what = isPassage ? "passage" : "verse";
   const prompt =
-    "Write a short overview of this Bible " + what + " (King James Version) for a general reader.\n\n" +
+    "Write a short overview of this Bible " + what + " (" + trName() + ") for a general reader.\n\n" +
     "Reference: " + ref(b, c, n) + (isPassage ? " (highlighted part)" : "") + "\n" +
     (isPassage ? "Passage" : "Verse") + ": \"" + text + "\"\n\n" +
     "Format the reply in Markdown. Start with one line beginning '## ' that gives a short title. Then write two or three sections, each starting with a line beginning '### ' that gives a subheading, followed by one short paragraph. Cover what the verse says, where it sits in its book, and why it matters. No bullet lists. At most 170 words.";
