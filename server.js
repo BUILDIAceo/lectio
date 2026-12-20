@@ -1,8 +1,9 @@
-// Lectio server: serves the reader and /api/overview, which asks a model provider on the
-// server side so API keys never reach the browser. No dependencies.
+// Scripture server: serves the reader, /api/overview (asks a model provider on the server side so
+// API keys never reach the browser), and optional accounts with synced reading data.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const accounts = require("./accounts");
 
 const PORT = Number(process.env.PORT) || 10000;
 const LIMIT_PER_HOUR = Number(process.env.OVERVIEW_LIMIT_PER_HOUR) || 60;
@@ -91,6 +92,11 @@ const server = http.createServer((req, res) => {
   const { pathname } = new URL(req.url, "http://localhost");
   if (req.method === "GET" && pathname === "/healthz") return send(res, 200, "ok", { "content-type": "text/plain" });
   if (req.method === "POST" && pathname === "/api/overview") return overview(req, res);
+  if (pathname.startsWith("/api/account/") || pathname === "/api/data") {
+    return accounts.handle(req, res, pathname, json).then(handled => {
+      if (!handled) send(res, 404, "Not found", { "content-type": "text/plain" });
+    });
+  }
   if (req.method === "GET" && FILES[pathname]) {
     const [file, type] = FILES[pathname];
     return fs.readFile(path.join(ROOT, file), (err, buf) => {
@@ -104,4 +110,8 @@ const server = http.createServer((req, res) => {
   send(res, 404, "Not found", { "content-type": "text/plain" });
 });
 
-server.listen(PORT, () => console.log("Lectio listening on port " + PORT));
+server.listen(PORT, () => {
+  console.log("Scripture listening on port " + PORT);
+  if (accounts.configured) accounts.init().then(() => console.log("Accounts ready")).catch(e => console.error("Accounts setup failed:", e.message));
+  else console.log("Accounts off: set DATABASE_URL to enable sign-up and sync");
+});

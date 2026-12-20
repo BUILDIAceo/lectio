@@ -3,7 +3,7 @@ services:
     name: lectio
     runtime: node
     plan: free
-    buildCommand: echo "No build step"
+    buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /healthz
     envVars:
@@ -12,4 +12,6 @@ services:
       - key: GROQ_API_KEY
         sync: false
       - key: OPENROUTER_API_KEY
+        sync: false
+      - key: DATABASE_URL
         sync: false
