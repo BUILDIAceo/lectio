@@ -331,7 +331,6 @@ body.cvd-mono .hlrow mark.hl.pink.strong { background: var(--mark-pink); }
 .opt { width: auto; font: 500 14px var(--sans); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass-strong); color: var(--ink); cursor: pointer; }
 .opt[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.acc-input { display: block; width: 100%; max-width: 360px; margin: 0 0 8px; padding: 10px 12px; font: 15px var(--sans); }
 .opt-note { font-size: 13px; color: var(--muted); margin: 6px 0 0; font-style: italic; }
 </style>
 </head>
@@ -372,11 +371,6 @@ body.cvd-mono .hlrow mark.hl.pink.strong { background: var(--mark-pink); }
 
 <script src="bible.js"></script>
 <script>
-// Sync state: keys changed on this device, the signed-in account, and the sync timer.
-const dirtyKeys = new Set();
-let account = null; // null: unknown; { email }: signed in; { signedOut: true }; { unavailable: true }
-let syncTimer = null;
-let syncNote = "";
 const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["pray", "Pray"], ["marks", "Highlights"], ["settings", "Settings"]];
 const SUBS = [["ot", "Old Testament"], ["nt", "New Testament"], ["gospels", "Gospels"], ["apostles", "Apostles"], ["wisdom", "Wisdom"]];
 const COLORS = ["yellow", "green", "blue", "pink"];
@@ -390,7 +384,7 @@ const FRIENDLY = {
 
 const store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} dirtyKeys.add(k); scheduleSync(); }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -1463,126 +1457,7 @@ function optGroup(title, items, current, onPick) {
   g.append(grid);
   return g;
 }
-async function api(path, opts = {}) {
-  try {
-    const r = await fetch(path, { ...opts, credentials: "same-origin", headers: { "content-type": "application/json" } });
-    const data = await r.json().catch(() => ({}));
-    return { ok: r.ok, status: r.status, data };
-  } catch {
-    return { ok: false, status: 0, data: { message: "No connection. Try again." } };
-  }
-}
-const isAppKey = k => k.startsWith("scripture-") || k.startsWith("lectio-");
-function setSyncNote(t) { syncNote = t; const n = $("sync-note"); if (n) n.textContent = t; }
-function scheduleSync() {
-  if (!account || !account.email) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => pushDirty(false), 1500);
-}
-async function pushDirty(keepalive) {
-  if (!account || !account.email || !dirtyKeys.size) return;
-  const keys = [...dirtyKeys];
-  const items = {};
-  keys.forEach(k => { const v = localStorage.getItem(k); if (v != null) items[k] = v; });
-  const r = await api("/api/data", { method: "PUT", body: JSON.stringify({ items }), keepalive: !!keepalive });
-  if (r.ok) { keys.forEach(k => dirtyKeys.delete(k)); setSyncNote("Saved to your account."); }
-  else if (r.status === 401) { account = { signedOut: true }; dirtyKeys.clear(); render(); }
-  else { setSyncNote("Could not save yet. Trying again."); clearTimeout(syncTimer); syncTimer = setTimeout(() => pushDirty(false), 30000); }
-}
-// Copies the account's values into this device. Returns true when anything changed.
-async function pullFromAccount(serverItems) {
-  const items = serverItems || ((await api("/api/data")).data.items || {});
-  let changed = false;
-  Object.entries(items).forEach(([k, v]) => {
-    if (dirtyKeys.has(k)) return;
-    if (localStorage.getItem(k) !== v) { try { localStorage.setItem(k, v); changed = true; } catch {} }
-  });
-  return changed;
-}
-async function checkAccount() {
-  const r = await api("/api/account/me");
-  if (r.status === 503) account = { unavailable: true };
-  else if (r.ok) account = { email: r.data.email };
-  else account = { signedOut: true };
-  if (account.email) {
-    const changed = await pullFromAccount();
-    if (changed && !sessionStorage.getItem("scripture-reloaded")) {
-      sessionStorage.setItem("scripture-reloaded", "1");
-      location.reload();
-      return;
-    }
-  }
-  sessionStorage.removeItem("scripture-reloaded");
-  render();
-}
-async function authenticate(path, email, password, status) {
-  status.textContent = "Please wait…";
-  const r = await api(path, { method: "POST", body: JSON.stringify({ email, password }) });
-  if (!r.ok) { status.textContent = r.data.message || "Could not sign in."; return; }
-  account = { email: r.data.email };
-  // The account's values win for the keys it has; keys only this device has are uploaded.
-  const got = await api("/api/data");
-  const serverItems = got.data.items || {};
-  await pullFromAccount(serverItems);
-  const missing = {};
-  Object.keys(localStorage).filter(isAppKey).forEach(k => { if (!(k in serverItems)) missing[k] = localStorage.getItem(k); });
-  if (Object.keys(missing).length) await api("/api/data", { method: "PUT", body: JSON.stringify({ items: missing }) });
-  location.reload();
-}
-async function logout() {
-  await api("/api/account/logout", { method: "POST", body: "{}" });
-  account = { signedOut: true };
-  dirtyKeys.clear();
-  clearTimeout(syncTimer);
-  render();
-}
-function accountGroup() {
-  const g = el("section", "opt-group");
-  g.append(el("h3", null, "Account"));
-  if (!account) { g.append(el("p", "opt-note", "Checking your account…")); return g; }
-  if (account.unavailable) {
-    g.append(el("p", "opt-note", "Accounts are not set up on this server yet. The reader works without one."));
-    return g;
-  }
-  if (account.email) {
-    g.append(el("p", null, "Signed in as " + account.email + "."));
-    const note = el("p", "opt-note", syncNote || "Highlights, progress and settings sync across your devices.");
-    note.id = "sync-note";
-    g.append(note);
-    const row = el("div", "opt-grid");
-    const now = el("button", "opt", "Sync now");
-    now.type = "button";
-    now.onclick = async () => {
-      await pushDirty(false);
-      if (await pullFromAccount()) location.reload(); else setSyncNote("Up to date.");
-    };
-    const out = el("button", "opt", "Log out");
-    out.type = "button";
-    out.onclick = logout;
-    row.append(now, out);
-    g.append(row);
-    return g;
-  }
-  g.append(el("p", "opt-note", "Sign up to keep highlights, progress and settings on every device. Reading works without an account."));
-  const email = el("input", "field acc-input");
-  email.type = "email"; email.autocomplete = "email"; email.placeholder = "Email"; email.setAttribute("aria-label", "Email");
-  const pass = el("input", "field acc-input");
-  pass.type = "password"; pass.autocomplete = "current-password"; pass.placeholder = "Password (8+ characters)"; pass.setAttribute("aria-label", "Password");
-  const status = el("p", "opt-note");
-  const row = el("div", "opt-grid");
-  const login = el("button", "opt", "Log in");
-  login.type = "button";
-  login.onclick = () => authenticate("/api/account/login", email.value.trim(), pass.value, status);
-  const signup = el("button", "opt", "Create account");
-  signup.type = "button";
-  signup.onclick = () => authenticate("/api/account/signup", email.value.trim(), pass.value, status);
-  row.append(login, signup);
-  g.append(email, pass, row, status);
-  return g;
-}
-
 function renderSettings(main) {
-  main.append(accountGroup());
   main.append(el("h2", "section", "Settings"));
   const status = el("p", "opt-note");
   main.append(optGroup("Bible version",
@@ -1762,8 +1637,6 @@ async function loadClaude() {
 scheduleReminders();
 loadClaude();
 render();
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") pushDirty(true); });
-checkAccount();
 </script>
 
 </body>
