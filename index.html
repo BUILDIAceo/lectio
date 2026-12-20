@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Scripture: read the Bible, with a daily verse, a quiz, prayers and reminders.">
 <title>Scripture</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400;1,7..72,600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400;1,7..72,600&family=Inter:wght@400;500;600&family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@400;500;600&display=swap">
 <style>
 :root {
   --ink: #6b4300;
@@ -267,6 +267,35 @@ body::before {
 .btn:focus:not(:focus-visible), .tab:focus:not(:focus-visible) { outline: none; }
 .tab:active, .btn:active, .book-btn:active { transform: none !important; }
 .booktabs .tab { font-size: 13px; padding: 6px 12px; white-space: nowrap; }
+
+/* Reading font choice (Settings) */
+body.font-atkinson { --serif: "Atkinson Hyperlegible", Arial, sans-serif; --sans: "Atkinson Hyperlegible", Arial, sans-serif; letter-spacing: .02em; word-spacing: .06em; }
+body.font-lexend { --serif: "Lexend", Arial, sans-serif; --sans: "Lexend", Arial, sans-serif; letter-spacing: .01em; word-spacing: .04em; }
+/* Colour-blind friendly highlights (Okabe-Ito palette) */
+body.cvd {
+  --mark-yellow: rgba(240, 228, 66, 0.8);
+  --mark-green: rgba(86, 180, 233, 0.6);
+  --mark-blue: rgba(0, 114, 178, 0.42);
+  --mark-pink: rgba(230, 159, 0, 0.6);
+}
+body.cvd .hl.green { background: var(--mark-green); }
+body.cvd .hl.blue { background: var(--mark-blue); }
+body.cvd .hl.pink { background: var(--mark-pink); }
+body.cvd .dot.green, body.cvd .swatch.green { background: #56b4e9; }
+body.cvd .dot.blue, body.cvd .swatch.blue { background: #0072b2; }
+body.cvd .dot.pink, body.cvd .swatch.pink { background: #e69f00; }
+body.cvd .hlrow[data-c="green"] { border-left-color: #56b4e9; }
+body.cvd .hlrow[data-c="blue"] { border-left-color: #0072b2; }
+body.cvd .hlrow[data-c="pink"] { border-left-color: #e69f00; }
+body.cvd .hlrow[data-c="yellow"] { border-left-color: #d6c900; }
+/* Settings tab */
+.opt-group { margin-bottom: 22px; }
+.opt-group h3 { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 8px; }
+.opt-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { width: auto; font: 500 14px var(--sans); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass-strong); color: var(--ink); cursor: pointer; }
+.opt[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt-note { font-size: 13px; color: var(--muted); margin: 6px 0 0; font-style: italic; }
 </style>
 </head>
 <body>
@@ -306,7 +335,7 @@ body::before {
 
 <script src="bible.js"></script>
 <script>
-const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["pray", "Pray"], ["marks", "Highlights"]];
+const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["pray", "Pray"], ["marks", "Highlights"], ["settings", "Settings"]];
 const SUBS = [["ot", "Old Testament"], ["nt", "New Testament"], ["gospels", "Gospels"], ["apostles", "Apostles"], ["wisdom", "Wisdom"]];
 const COLORS = ["yellow", "green", "blue", "pink"];
 const FRIENDLY = {
@@ -340,6 +369,14 @@ const TRANSLATIONS = {
   erv: { label: "English Revised", full: "English Revised Version (1885)", file: "bible-erv.js", global: "__BIBLE_ERV__" }
 };
 let trKey = store.get("lectio-translation", "kjv");
+let fontChoice = store.get("scripture-font", "standard");
+let cvdChoice = store.get("scripture-cvd", "standard");
+function applySettings() {
+  const b = document.body;
+  b.classList.remove("font-atkinson", "font-lexend");
+  if (fontChoice === "atkinson" || fontChoice === "lexend") b.classList.add("font-" + fontChoice);
+  b.classList.toggle("cvd", cvdChoice === "cvd");
+}
 if (!TRANSLATIONS[trKey]) trKey = "kjv";
 const trName = () => TRANSLATIONS[trKey].full;
 
@@ -357,6 +394,7 @@ function fillBible(data) {
   ORDER.forEach(b => { for (let c = 1; c <= CHAPTERS[b].length; c++) POS.push({ book: b, ch: c }); });
 }
 fillBible(window.__KJV__);
+applySettings();
 const loadedTr = { kjv: true };
 function useTranslation(key, done) {
   const t = TRANSLATIONS[key];
@@ -803,12 +841,7 @@ function renderBible(main) {
     rateSel.onchange = () => { rate = Number(rateSel.value); store.set("lectio-rate", rate); };
     ctrl.append(voiceSel, rateSel);
   }
-  const trSel = el("select", "field");
-  trSel.setAttribute("aria-label", "Translation");
-  Object.keys(TRANSLATIONS).forEach(k => trSel.append(new Option(TRANSLATIONS[k].label, k)));
-  trSel.value = trKey;
-  trSel.onchange = () => useTranslation(trSel.value, err => { if (err) { trSel.value = trKey; $("foot").textContent = err; } else render(); });
-  ctrl.append(trSel, bookSel, sel, readBtn);
+  ctrl.append(bookSel, sel, readBtn);
   head.append(titles, ctrl);
   main.append(head);
 
@@ -1371,6 +1404,40 @@ function renderPray(main) {
   main.append(more);
 }
 
+function optGroup(title, items, current, onPick) {
+  const g = el("section", "opt-group");
+  g.append(el("h3", null, title));
+  const grid = el("div", "opt-grid");
+  items.forEach(([key, label]) => {
+    const b = el("button", "opt", label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(key === current));
+    b.onclick = () => onPick(key);
+    grid.append(b);
+  });
+  g.append(grid);
+  return g;
+}
+function renderSettings(main) {
+  main.append(el("h2", "section", "Settings"));
+  const status = el("p", "opt-note");
+  main.append(optGroup("Bible version",
+    Object.keys(TRANSLATIONS).map(k => [k, TRANSLATIONS[k].label]),
+    trKey,
+    key => useTranslation(key, err => { if (err) status.textContent = err; else render(); })));
+  const full = el("p", "opt-note", "Showing: " + trName() + ".");
+  main.append(full, status);
+  main.append(optGroup("Reading font",
+    [["standard", "Standard"], ["atkinson", "Dyslexia-friendly (Atkinson)"], ["lexend", "Dyslexia-friendly (Lexend)"]],
+    fontChoice,
+    key => { fontChoice = key; store.set("scripture-font", key); applySettings(); render(); }));
+  main.append(optGroup("Colour vision",
+    [["standard", "Standard colours"], ["cvd", "Colour-blind friendly"]],
+    cvdChoice,
+    key => { cvdChoice = key; store.set("scripture-cvd", key); applySettings(); render(); }));
+  main.append(el("p", "opt-note", "Colour-blind friendly highlights use a palette that stays distinct for red-green colour blindness."));
+}
+
 function renderMarks(main) {
   main.append(el("h2", "section", "Highlights"));
   const entries = hlEntries();
@@ -1420,6 +1487,7 @@ function render() {
   else if (view.tab === "search") renderSearch(main);
   else if (view.tab === "quiz") renderQuiz(main);
   else if (view.tab === "pray") renderPray(main);
+  else if (view.tab === "settings") renderSettings(main);
   else renderMarks(main);
   if (focusVerse && view.tab === "bible") {
     const node = main.querySelectorAll(".verse")[focusVerse - 1];
