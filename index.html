@@ -297,7 +297,7 @@ body::before {
 
 <div id="pop" class="glass pop" hidden role="dialog" aria-live="polite">
   <div class="pop-head">
-    <span class="eyebrow">Claude overview</span>
+    <span class="eyebrow">Overview</span>
     <button class="pop-x" id="pop-x" type="button" aria-label="Close overview">×</button>
   </div>
   <p class="pop-ref" id="pop-ref"></p>
@@ -310,11 +310,11 @@ const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["qu
 const SUBS = [["ot", "Old Testament"], ["nt", "New Testament"], ["gospels", "Gospels"], ["apostles", "Apostles"], ["wisdom", "Wisdom"]];
 const COLORS = ["yellow", "green", "blue", "pink"];
 const FRIENDLY = {
-  not_granted: "Claude is not allowed to answer on this page. Allow it when prompted, then try again.",
+  not_granted: "Overviews are not allowed on this page.",
   rate_limited: "Too many requests right now. Try again in a little while.",
-  sampling_disabled: "Claude is not available for this account.",
+  sampling_disabled: "Overviews are not available for this account.",
   upstream_error: "The overview could not finish. Try again.",
-  not_configured: "Overviews need an API key on the server. Ask the site owner to set ANTHROPIC_API_KEY."
+  not_configured: "Overviews are not available right now."
 };
 
 const store = {
@@ -805,7 +805,7 @@ function renderToday(main) {
     r.type = "button";
     r.onclick = () => jumpTo(v.b, v.c, v.n);
     card1.append(r);
-    const refl = el("button", "btn", "Reflect with Claude");
+    const refl = el("button", "btn", "Reflect");
     refl.type = "button";
     refl.style.justifySelf = "start";
     const reflOut = el("p", "ov-body");

@@ -1,14 +1,20 @@
-// Lectio server: serves the reader and a small /api/overview route that asks Claude
-// on the server side, so the API key never reaches the browser. No dependencies.
+// Lectio server: serves the reader and /api/overview, which asks a model provider on the
+// server side so API keys never reach the browser. No dependencies.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
 const PORT = Number(process.env.PORT) || 10000;
-const KEY = process.env.ANTHROPIC_API_KEY || "";
-const MODEL = process.env.OVERVIEW_MODEL || "claude-haiku-5-5";
 const LIMIT_PER_HOUR = Number(process.env.OVERVIEW_LIMIT_PER_HOUR) || 60;
 const ROOT = __dirname;
+
+// Providers in the order they are tried. Groq first; OpenRouter if Groq fails or is not set.
+const PROVIDERS = [
+  { name: "groq", url: "https://api.groq.com/openai/v1/chat/completions",
+    key: process.env.GROQ_API_KEY || "", model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile" },
+  { name: "openrouter", url: "https://openrouter.ai/api/v1/chat/completions",
+    key: process.env.OPENROUTER_API_KEY || "", model: process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct" }
+].filter(p => p.key);
 
 const FILES = {
   "/": ["index.html", "text/html; charset=utf-8"],
@@ -36,8 +42,21 @@ function allow(ip) {
   return h.n <= LIMIT_PER_HOUR;
 }
 
+async function ask(p, prompt) {
+  const r = await fetch(p.url, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + p.key },
+    body: JSON.stringify({ model: p.model, max_tokens: 600, messages: [{ role: "user", content: prompt }] })
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(p.name + " returned " + r.status);
+  const text = String(((data.choices || [])[0] || {}).message?.content || "").trim();
+  if (!text) throw new Error(p.name + " returned no text");
+  return text;
+}
+
 async function overview(req, res) {
-  if (!KEY) return json(res, 503, { code: "not_configured", message: "ANTHROPIC_API_KEY is not set" });
+  if (!PROVIDERS.length) return json(res, 503, { code: "not_configured", message: "Overviews are not configured" });
   if (!allow(clientIp(req))) return json(res, 429, { code: "rate_limited", message: "Too many overviews this hour" });
 
   let raw = "";
@@ -53,30 +72,14 @@ async function overview(req, res) {
     return json(res, 400, { code: "invalid_request", message: "Prompt missing or too long" });
   }
 
-  try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": KEY,
-        "anthropic-version": "2023-06-01"
-      },
-      body: JSON.stringify({ model: MODEL, max_tokens: 600, messages: [{ role: "user", content: prompt }] })
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      const limited = r.status === 429;
-      return json(res, limited ? 429 : 502, {
-        code: limited ? "rate_limited" : "upstream_error",
-        message: (data.error && data.error.message) || "Upstream error"
-      });
+  for (const p of PROVIDERS) {
+    try {
+      return json(res, 200, { text: await ask(p, prompt) });
+    } catch (e) {
+      console.error("Overview failed:", e.message); // logged on the server only
     }
-    const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("").trim();
-    if (!text) return json(res, 502, { code: "empty_completion", message: "No text returned" });
-    return json(res, 200, { text });
-  } catch (e) {
-    return json(res, 502, { code: "upstream_error", message: String((e && e.message) || e) });
   }
+  return json(res, 502, { code: "upstream_error", message: "Overview unavailable" });
 }
 
 const server = http.createServer((req, res) => {
