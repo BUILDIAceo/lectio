@@ -21,7 +21,10 @@ const FILES = {
   "/index.html": ["index.html", "text/html; charset=utf-8"],
   "/bible.js": ["bible.js", "text/javascript; charset=utf-8"],
   "/bible-asv.js": ["bible-asv.js", "text/javascript; charset=utf-8"],
-  "/bible-bbe.js": ["bible-bbe.js", "text/javascript; charset=utf-8"]
+  "/bible-bbe.js": ["bible-bbe.js", "text/javascript; charset=utf-8"],
+  "/bible-web.js": ["bible-web.js", "text/javascript; charset=utf-8"],
+  "/bible-darby.js": ["bible-darby.js", "text/javascript; charset=utf-8"],
+  "/bible-erv.js": ["bible-erv.js", "text/javascript; charset=utf-8"]
 };
 
 const hits = new Map(); // ip -> { n, reset }

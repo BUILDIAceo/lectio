@@ -1,6 +1,6 @@
-# Lectio
+# Scripture
 
-A King James Bible reader: read by book, a daily verse, a quiz, prayers with reminders, highlights, and an overview of any verse or highlight.
+A Bible reader with five public-domain translations: read by book, a daily verse, a quiz, prayers with reminders, highlights, and an overview of any verse or highlight.
 
 ## Run locally
 

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Lectio: read the King James Bible, with a daily verse, a quiz, prayers and reminders.">
-<title>Lectio</title>
+<meta name="description" content="Scripture: read the Bible, with a daily verse, a quiz, prayers and reminders.">
+<title>Scripture</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400;1,7..72,600&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root {
@@ -272,7 +272,7 @@ body::before {
 <body>
 <header class="top glass">
   <div class="brand">
-    <h1>Lectio</h1>
+    <h1>Scripture</h1>
     <p class="meta" id="count"></p>
   </div>
   <div class="tabs" id="tabs" role="tablist"></div>
@@ -334,7 +334,10 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const TRANSLATIONS = {
   kjv: { label: "King James", full: "King James Version", file: null, global: "__KJV__" },
   asv: { label: "American Standard", full: "American Standard Version (1901)", file: "bible-asv.js", global: "__BIBLE_ASV__" },
-  bbe: { label: "Basic English", full: "Bible in Basic English", file: "bible-bbe.js", global: "__BIBLE_BBE__" }
+  bbe: { label: "Basic English", full: "Bible in Basic English", file: "bible-bbe.js", global: "__BIBLE_BBE__" },
+  web: { label: "World English", full: "World English Bible", file: "bible-web.js", global: "__BIBLE_WEB__" },
+  darby: { label: "Darby", full: "Darby Translation (1890)", file: "bible-darby.js", global: "__BIBLE_DARBY__" },
+  erv: { label: "English Revised", full: "English Revised Version (1885)", file: "bible-erv.js", global: "__BIBLE_ERV__" }
 };
 let trKey = store.get("lectio-translation", "kjv");
 if (!TRANSLATIONS[trKey]) trKey = "kjv";
