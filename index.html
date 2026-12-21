@@ -857,8 +857,21 @@ function renderTabs() {
   segmented($("tabs"), TABS, view.tab, key => setView({ tab: key }));
   document.querySelectorAll("#tabs .tab").forEach(b => {
     const label = (TABS.find(x => x[0] === b.dataset.key) || [])[1] || "";
-    b.textContent = gateLocked() ? label + " 🔒" : label;
+    b.textContent = label;
+    if (gateLocked()) b.append(lockIcon());
   });
+}
+// A small padlock drawn in SVG, shown on locked tabs.
+function lockIcon() {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24");
+  s.setAttribute("width", "12");
+  s.setAttribute("height", "12");
+  s.setAttribute("aria-hidden", "true");
+  s.style.marginLeft = "5px";
+  s.style.verticalAlign = "-1px";
+  s.innerHTML = '<rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2.4"/>';
+  return s;
 }
 
 function renderSubTabs() {
