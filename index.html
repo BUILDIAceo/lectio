@@ -77,6 +77,7 @@ button, select, input { font: inherit; color: inherit; }
 .tab[aria-selected="true"] { color: var(--gold); font-weight: 600; }
 .pill { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; z-index: 0; border-radius: 999px; background: var(--glass-strong); box-shadow: inset 0 1px 0 var(--glass-edge), 0 4px 14px var(--shadow); transition: transform .5s cubic-bezier(.22, 1, .36, 1), width .5s cubic-bezier(.22, 1, .36, 1); pointer-events: none; }
 .pill.still { transition: none; }
+[hidden] { display: none !important; }
 .subtabs { margin-top: 0; grid-column: 1 / -1; justify-self: stretch; overflow-x: auto; }
 .subtabs .tab { padding: 6px 13px; font-size: 13px; }
 @media (min-width: 860px) {
@@ -363,6 +364,10 @@ body.dark.cvd-rg, body.dark.cvd-by, body.dark.cvd-mono { --ink: #f2f2f2; }
 .btn.live::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 7px; vertical-align: middle; animation: livePulse 1.2s ease-in-out infinite; }
 .verse.speaking { animation: speakGlow 1.8s ease-in-out infinite; }
 .text mark.hl { animation: markPop .3s cubic-bezier(.22, 1, .36, 1); }
+.streak-strip { display: flex; gap: 8px; }
+.streak-day { flex: 1; text-align: center; padding: 8px 0; border-radius: 12px; font: 600 12px var(--sans); color: var(--muted); border: 1px solid var(--glass-edge); background: var(--glass-hover); }
+.streak-day.on { background: var(--gold); color: #fff; border-color: transparent; }
+body.dark .streak-day.on { color: #1b1200; }
 .colour-key { display: flex; flex-wrap: wrap; gap: 12px 18px; }
 .key-item { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); }
 .key-item .swatch { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 2px solid var(--glass-edge); }
@@ -1030,7 +1035,23 @@ function renderToday(main) {
   go.style.justifySelf = "start";
   go.onclick = () => jumpTo(pos.book, pos.ch);
   card2.append(go);
-  main.append(card2, card3);
+  const days = new Set(store.get("lectio-days", []));
+  const n = streak();
+  const card4 = el("section", "glass card");
+  card4.append(el("p", "eyebrow", "Reading streak"));
+  card4.append(el("h2", null, n + (n === 1 ? " day" : " days")));
+  const strip = el("div", "streak-strip");
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const on = days.has(dayKey(d));
+    const cell = el("span", "streak-day" + (on ? " on" : ""), d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2));
+    cell.title = d.toDateString() + (on ? ": read" : "");
+    strip.append(cell);
+  }
+  card4.append(strip);
+  card4.append(el("p", "opt-note", n ? "Keep it going: mark a chapter as read today." : "Mark a chapter as read to start a streak."));
+  main.append(card2, card3, card4);
 }
 
 function renderSearch(main) {
