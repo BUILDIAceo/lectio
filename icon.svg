@@ -8,14 +8,25 @@
       <stop offset="0" stop-color="#fae5a0" stop-opacity="0.75"/>
       <stop offset="1" stop-color="#fae5a0" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d9a21e"/>
-      <stop offset="1" stop-color="#9a6100"/>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset="0.45" stop-color="#f2b824"/>
+      <stop offset="1" stop-color="#c77f00"/>
     </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#8a5a00" flood-opacity="0.35"/>
+    </filter>
   </defs>
   <rect width="512" height="512" rx="112" fill="#fffdf6"/>
   <rect width="512" height="512" rx="112" fill="url(#glow1)"/>
   <rect width="512" height="512" rx="112" fill="url(#glow2)"/>
-  <!-- Latin cross as a thinner stroke with rounded ends: longer lower stem, crossbar set high -->
-  <path d="M256 96 V416 M160 202 H352" fill="none" stroke="url(#gold)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <g filter="url(#shadow)">
+    <path d="M256 96 V416 M160 202 H352" fill="none" stroke="url(#gold)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- sheen along the upper-left edge -->
+  <path d="M246 112 V200 M166 192 H240" fill="none" stroke="url(#sheen)" stroke-width="8" stroke-linecap="round" opacity="0.7"/>
 </svg>
