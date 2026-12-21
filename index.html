@@ -1861,11 +1861,11 @@ function renderChat() {
   else {
     chat.messages.filter(m => !m.hidden).forEach(m => {
       const node = el("div", "msg " + m.role);
-      const clean = m.content.replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, "");
-      if (m.role === "assistant" && freshReplies.has(m)) {
+      if (m.role === "assistant") {
+        const fresh = freshReplies.has(m);
         freshReplies.delete(m);
-        typeWords(node, clean); // word by word, like the overview
-      } else node.textContent = clean;
+        renderOverview(node, m.content, fresh); // headings, bold and italics; new replies fade in
+      } else node.textContent = m.content;
       log.append(node);
     });
   }
@@ -1927,19 +1927,26 @@ function renderOverview(out, text, animate = false) {
   out.replaceChildren();
   out.classList.toggle("typing", !!animate);
   let wi = 0;
+  // Handles **bold** and *italic* inside a line; words fade in when animate is on.
   const addWords = (node, txt) => {
-    txt.split(/(\s+)/).forEach(part => {
-      if (!part) return;
-      if (/^\s+$/.test(part)) { node.append(" "); return; }
-      if (!animate) { node.append(part); return; }
-      const w = el("span", "w", part);
-      w.style.setProperty("--i", String(wi++));
-      node.append(w);
+    txt.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/).forEach(seg => {
+      if (!seg) return;
+      let target = node, body = seg;
+      if (/^\*\*[^*]+\*\*$/.test(seg)) { target = el("strong"); body = seg.slice(2, -2); node.append(target); }
+      else if (/^\*[^*\n]+\*$/.test(seg)) { target = el("em"); body = seg.slice(1, -1); node.append(target); }
+      body.split(/(\s+)/).forEach(part => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) { target.append(" "); return; }
+        if (!animate) { target.append(part); return; }
+        const w = el("span", "w", part);
+        w.style.setProperty("--i", String(wi++));
+        target.append(w);
+      });
     });
   };
   let para = null;
   for (const raw of text.split("\n")) {
-    const line = raw.trim().replace(/\*\*/g, "");
+    const line = raw.trim();
     if (!line) { para = null; continue; }
     if (line.startsWith("### ")) { const h = el("h4", "ov-sub"); addWords(h, line.slice(4)); out.append(h); para = null; }
     else if (line.startsWith("## ") || line.startsWith("# ")) { const h = el("h3", "ov-head2"); addWords(h, line.replace(/^#+\s*/, "")); out.append(h); para = null; }

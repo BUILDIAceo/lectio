@@ -69,7 +69,7 @@ async function ask(p, messages, maxTokens = 600) {
   return text;
 }
 
-const CHAT_SYSTEM = "You are a thoughtful, friendly Bible study companion. Answer the reader's questions about the Bible passage they are discussing. Be accurate, clear and humble about what the text does not say. Use short paragraphs, no bullet lists unless asked, and keep replies under 250 words.";
+const CHAT_SYSTEM = "You are a thoughtful, friendly Bible study companion. Answer the reader's questions about the Bible passage they are discussing. Be accurate, clear and humble about what the text does not say. Use short paragraphs and no bullet lists unless asked. You may use Markdown: ## for a heading, ### for a subheading, **bold** and *italic*. Keep replies under 250 words.";
 
 async function overview(req, res) {
   if (!PROVIDERS.length) return json(res, 503, { code: "not_configured", message: "Overviews are not configured" });
