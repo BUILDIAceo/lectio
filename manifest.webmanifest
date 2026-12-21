@@ -1,0 +1,13 @@
+{
+  "name": "Scripture",
+  "short_name": "Scripture",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fffdf6",
+  "theme_color": "#fffdf6",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512-square.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
