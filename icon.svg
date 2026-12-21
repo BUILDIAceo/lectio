@@ -48,9 +48,6 @@
   <g filter="url(#depth)">
     <path d="M256 98 V414 M162 204 H350" fill="none" stroke="url(#glass)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <!-- inner sheen running down the glass tube -->
-  <path d="M248 118 V196 M176 194 H240" fill="none" stroke="url(#sheen)" stroke-width="10" stroke-linecap="round"/>
-  <path d="M250 262 V380" fill="none" stroke="#fff6d6" stroke-opacity="0.35" stroke-width="8" stroke-linecap="round"/>
 
   <!-- fine rim for a finished, official edge -->
   <rect x="14" y="14" width="484" height="484" rx="100" fill="none" stroke="#c98f1a" stroke-opacity="0.22" stroke-width="3"/>
