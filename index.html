@@ -120,11 +120,11 @@ button, select, input { font: inherit; color: inherit; }
   float: left; font: 500 3.5em/0.8 var(--serif); color: var(--gold);
   padding: 0.08em 0.1em 0 0; margin-top: 0.05em;
 }
-.text mark.hl { background: none; color: #1b1200; border-radius: 4px; padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.hl.yellow { background: var(--mark-yellow); }
-.hl.green { background: var(--mark-green); }
-.hl.blue { background: var(--mark-blue); }
-.hl.pink { background: var(--mark-pink); }
+.text mark.hl { color: #1b1200; border-radius: 4px; padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.hl.yellow, .text mark.hl.yellow { background: var(--mark-yellow); }
+.hl.green, .text mark.hl.green { background: var(--mark-green); }
+.hl.blue, .text mark.hl.blue { background: var(--mark-blue); }
+.hl.pink, .text mark.hl.pink { background: var(--mark-pink); }
 .nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
 .nav .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .nav .btn:disabled { opacity: .4; cursor: default; }
@@ -345,6 +345,8 @@ body.dark {
 body.dark::before { display: none; }
 body.dark .btn[aria-pressed="true"]:not(.read-btn), body.dark .read-btn[aria-pressed="true"], body.dark .remind-row .btn[aria-pressed="true"] { color: #1b1200; }
 body.dark .verse.speaking .text, body.dark .text mark.hl, body.dark .hlrow mark.hl.strong { color: #1b1200; }
+/* Highlights stay readable on the dark page: solid enough for dark text */
+body.dark { --mark-yellow: rgba(255, 200, 60, 0.85); --mark-green: rgba(134, 239, 172, 0.85); --mark-blue: rgba(147, 197, 253, 0.85); --mark-pink: rgba(249, 168, 212, 0.85); }
 /* Colour-vision palettes keep their contrast on dark backgrounds */
 body.dark.cvd-rg { --accent: #56b4e9; --gold: #56b4e9; }
 body.dark.cvd-by, body.dark.cvd-mono { --accent: #e6e6e6; --gold: #e6e6e6; }
