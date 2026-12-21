@@ -283,7 +283,7 @@ body.dark .opt.wrong { border-color: #f87171; }
 body.font-atkinson { --serif: "Atkinson Hyperlegible", Arial, sans-serif; --sans: "Atkinson Hyperlegible", Arial, sans-serif; letter-spacing: .02em; word-spacing: .06em; }
 body.font-lexend { --serif: "Lexend", Arial, sans-serif; --sans: "Lexend", Arial, sans-serif; letter-spacing: .01em; word-spacing: .04em; }
 /* Colour-vision palettes (Settings). Each keeps highlight colours distinct for one type of colour blindness. */
-body.cvd-rg { --mark-yellow: rgba(240,228,66,0.8); --mark-green: rgba(86,180,233,0.6); --mark-blue: rgba(0,114,178,0.42); --mark-pink: rgba(230,159,0,0.6); }
+body.cvd-rg { --mark-yellow: color-mix(in srgb, rgba(240,228,66,0.8) calc(var(--cvd-k, 1) * 100%), rgba(255, 183, 0, 0.8)); --mark-green: color-mix(in srgb, rgba(86,180,233,0.6) calc(var(--cvd-k, 1) * 100%), rgba(34, 197, 94, 0.55)); --mark-blue: color-mix(in srgb, rgba(0,114,178,0.42) calc(var(--cvd-k, 1) * 100%), rgba(37, 99, 235, 0.5)); --mark-pink: color-mix(in srgb, rgba(230,159,0,0.6) calc(var(--cvd-k, 1) * 100%), rgba(219, 39, 119, 0.5)); }
 body.cvd-rg .dot.yellow, body.cvd-rg .swatch.yellow { background: #f0e442; }
 body.cvd-rg .hlrow[data-c="yellow"] { border-left-color: #f0e442; }
 body.cvd-rg .dot.green, body.cvd-rg .swatch.green { background: #56b4e9; }
@@ -292,7 +292,7 @@ body.cvd-rg .dot.blue, body.cvd-rg .swatch.blue { background: #0072b2; }
 body.cvd-rg .hlrow[data-c="blue"] { border-left-color: #0072b2; }
 body.cvd-rg .dot.pink, body.cvd-rg .swatch.pink { background: #e69f00; }
 body.cvd-rg .hlrow[data-c="pink"] { border-left-color: #e69f00; }
-body.cvd-by { --mark-yellow: rgba(213,94,0,0.55); --mark-green: rgba(204,121,167,0.6); --mark-blue: rgba(51,51,51,0.45); --mark-pink: rgba(153,153,153,0.55); }
+body.cvd-by { --mark-yellow: color-mix(in srgb, rgba(213,94,0,0.55) calc(var(--cvd-k, 1) * 100%), rgba(255, 183, 0, 0.8)); --mark-green: color-mix(in srgb, rgba(204,121,167,0.6) calc(var(--cvd-k, 1) * 100%), rgba(34, 197, 94, 0.55)); --mark-blue: color-mix(in srgb, rgba(51,51,51,0.45) calc(var(--cvd-k, 1) * 100%), rgba(37, 99, 235, 0.5)); --mark-pink: color-mix(in srgb, rgba(153,153,153,0.55) calc(var(--cvd-k, 1) * 100%), rgba(219, 39, 119, 0.5)); }
 body.cvd-by .dot.yellow, body.cvd-by .swatch.yellow { background: #d55e00; }
 body.cvd-by .hlrow[data-c="yellow"] { border-left-color: #d55e00; }
 body.cvd-by .dot.green, body.cvd-by .swatch.green { background: #cc79a7; }
@@ -301,7 +301,7 @@ body.cvd-by .dot.blue, body.cvd-by .swatch.blue { background: #333333; }
 body.cvd-by .hlrow[data-c="blue"] { border-left-color: #333333; }
 body.cvd-by .dot.pink, body.cvd-by .swatch.pink { background: #999999; }
 body.cvd-by .hlrow[data-c="pink"] { border-left-color: #999999; }
-body.cvd-mono { --mark-yellow: rgba(230,230,230,0.9); --mark-green: rgba(179,179,179,0.75); --mark-blue: rgba(128,128,128,0.6); --mark-pink: rgba(77,77,77,0.5); }
+body.cvd-mono { --mark-yellow: color-mix(in srgb, rgba(230,230,230,0.9) calc(var(--cvd-k, 1) * 100%), rgba(255, 183, 0, 0.8)); --mark-green: color-mix(in srgb, rgba(179,179,179,0.75) calc(var(--cvd-k, 1) * 100%), rgba(34, 197, 94, 0.55)); --mark-blue: color-mix(in srgb, rgba(128,128,128,0.6) calc(var(--cvd-k, 1) * 100%), rgba(37, 99, 235, 0.5)); --mark-pink: color-mix(in srgb, rgba(77,77,77,0.5) calc(var(--cvd-k, 1) * 100%), rgba(219, 39, 119, 0.5)); }
 body.cvd-mono .dot.yellow, body.cvd-mono .swatch.yellow { background: #e6e6e6; }
 body.cvd-mono .hlrow[data-c="yellow"] { border-left-color: #e6e6e6; }
 body.cvd-mono .dot.green, body.cvd-mono .swatch.green { background: #b3b3b3; }
@@ -431,6 +431,9 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .opt[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .opt-note { font-size: 13px; color: var(--muted); margin: 6px 0 0; font-style: italic; }
+.cvd-strength { margin: 14px 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--card, rgba(127,127,127,.08)); }
+.cvd-strength-head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 8px; }
+.cvd-strength input[type=range] { width: 100%; accent-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -514,6 +517,8 @@ function isDark() { return themeChoice === "dark" || (themeChoice === "system" &
 let cvdChoice = store.get("scripture-cvd", "standard");
 if (cvdChoice === "cvd") cvdChoice = "rg";
 if (!["standard", "rg", "by", "mono"].includes(cvdChoice)) cvdChoice = "standard";
+let cvdStrength = Number(store.get("scripture-cvd-strength", 100));
+if (!(cvdStrength >= 0 && cvdStrength <= 100)) cvdStrength = 100;
 function applySettings() {
   const b = document.body;
   b.classList.remove("font-atkinson", "font-lexend");
@@ -526,6 +531,7 @@ function applySettings() {
   document.documentElement.style.colorScheme = isDark() ? "dark" : "light";
   ["rg", "by", "mono"].forEach(k => b.classList.remove("cvd-" + k));
   if (cvdChoice !== "standard") b.classList.add("cvd-" + cvdChoice);
+  b.style.setProperty("--cvd-k", String(cvdStrength / 100));
 }
 if (!TRANSLATIONS[trKey]) trKey = "kjv";
 const trName = () => TRANSLATIONS[trKey].full;
@@ -1626,6 +1632,24 @@ function renderSettings(main) {
     [["standard", "Standard"], ["rg", "Red-green"], ["by", "Blue-yellow"], ["mono", "Greyscale"]],
     cvdChoice,
     key => { cvdChoice = key; store.set("scripture-cvd", key); applySettings(); render(); }));
+  if (cvdChoice !== "standard") {
+    const wrap = el("div", "cvd-strength");
+    const head = el("div", "cvd-strength-head");
+    head.append(el("span", "", "Intensity"));
+    const val = el("span", "cvd-strength-val", cvdStrength + "%");
+    head.append(val);
+    const range = document.createElement("input");
+    range.type = "range"; range.min = "0"; range.max = "100"; range.step = "5"; range.value = String(cvdStrength);
+    range.setAttribute("aria-label", "Colour vision intensity");
+    range.addEventListener("input", () => {
+      cvdStrength = Number(range.value);
+      val.textContent = cvdStrength + "%";
+      try { store.set("scripture-cvd-strength", cvdStrength); } catch (e) {}
+      applySettings();
+    });
+    wrap.append(head, range);
+    main.append(wrap);
+  }
   main.append(el("p", "opt-note", "Red-green covers protanopia and deuteranopia, blue-yellow covers tritanopia, and greyscale covers complete colour blindness. Highlights keep the same order of colours in each palette."));
 }
 
