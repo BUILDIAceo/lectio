@@ -1166,231 +1166,94 @@ function Q(v, shown, title, answer, opts) {
   return { v, shown, title, answer: String(answer), options: opts, picked: null };
 }
 
-const QUESTIONS = [
-  // 1. Fill in one missing word
-  () => {
+// Quiz questions. Each one has a clear question, a verse where it helps, and four answers that
+// are close in size or drawn from the same book, so the right one cannot be guessed from its shape.
+function goodVerse() {
+  for (let t = 0; t < 200; t++) {
     const v = randVerse();
-    const ws = splitWords(v.t);
-    const cands = ws.map((w, i) => ({ w, i })).filter(x => PLAIN.test(x.w) && lettersOnly(x.w).length >= 6);
-    if (!cands.length || ws.length < 8) return null;
-    const p = pick(cands);
-    const ans = lettersOnly(p.w);
-    const shown = ws.map((w, i) => (i === p.i ? w.replace(ans, "_____") : w)).join(" ");
-    return Q(v, shown, "Fill in the missing word", ans, choices(ans, () => pick(plainWords(randVerse().t)) ?? null));
-  },
-  // 2. Fill in two missing words
+    if (v && v.t.length >= 50 && v.t.length <= 220 && /^[A-Z“"]/.test(v.t) && !/[\[\]{}<>]/.test(v.t)) return v;
+  }
+  return null;
+}
+const WORD_OK = /^[A-Za-z]{4,}$/;
+function verseWords(t) {
+  return t.split(/\s+/).map(w => w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, "")).filter(w => WORD_OK.test(w));
+}
+const chapterCount = b => CHAPTERS[b].length;
+
+const QUESTION_TYPES = [
+  // Which book is this verse from?
   () => {
-    const v = randVerse();
-    const ws = splitWords(v.t);
-    const cands = ws.map((w, i) => ({ w, i })).filter(x => PLAIN.test(x.w) && lettersOnly(x.w).length >= 6);
-    if (cands.length < 2) return null;
-    const [p, q] = shuffle(cands.slice()).slice(0, 2).sort((a, b) => a.i - b.i);
-    const ans = lettersOnly(p.w) + " · " + lettersOnly(q.w);
-    const shown = ws.map((w, i) => (i === p.i || i === q.i ? w.replace(lettersOnly(w), "_____") : w)).join(" ");
-    const gen = () => {
-      const pw = plainWords(randVerse().t);
-      return pw.length >= 2 ? lettersOnly(pw[0]) + " · " + lettersOnly(pw[1]) : null;
-    };
-    return Q(v, shown, "Fill in the two missing words", ans, choices(ans, gen));
+    const v = goodVerse();
+    if (!v) return null;
+    const same = ORDER.filter(b => b !== v.b && TESTAMENT[b] === TESTAMENT[v.b]);
+    const opts = shuffle([v.b, ...shuffle(same).slice(0, 3)]);
+    return Q(v, v.t, "Which book is this verse from?", v.b, opts);
   },
-  // 3. Which verse comes next
+  // Which word is missing?
   () => {
-    const v = randVerse();
-    const vs = CHAPTERS[v.b][v.c - 1];
-    if (v.n >= vs.length) return null;
-    return Q(v, v.t, "Which verse comes next?", vs[v.n], choices(vs[v.n], () => randVerse().t));
+    const v = goodVerse();
+    if (!v) return null;
+    const words = verseWords(v.t);
+    if (words.length < 6) return null;
+    const target = pick(words);
+    const shown = v.t.replace(new RegExp("\\b" + target + "\\b"), "_____");
+    const pool = [];
+    for (let i = 0; i < 25; i++) { const o = goodVerse(); if (o) pool.push(...verseWords(o.t)); }
+    const opts = choices(target, () => {
+      const w = pick(pool);
+      if (!w || Math.abs(w.length - target.length) > 1) return null;
+      if (w.toLowerCase() === target.toLowerCase()) return null;
+      if (new RegExp("\\b" + w + "\\b", "i").test(v.t)) return null;
+      return w;
+    });
+    return opts && Q(v, shown, "Which word is missing from this verse?", target, opts);
   },
-  // 4. Which verse comes before
+  // Which book comes right after this one?
   () => {
-    const v = randVerse();
-    const vs = CHAPTERS[v.b][v.c - 1];
-    if (v.n < 2) return null;
-    return Q(v, v.t, "Which verse comes before this one?", vs[v.n - 2], choices(vs[v.n - 2], () => randVerse().t));
+    const i = rint(0, ORDER.length - 2);
+    const answer = ORDER[i + 1];
+    const others = ORDER.filter((b, k) => k !== i && k !== i + 1 && k !== i + 2);
+    const opts = shuffle([answer, ...shuffle(others).slice(0, 3)]);
+    return Q(null, null, "Which book comes right after " + ORDER[i] + "?", answer, opts);
   },
-  // 5. Which reference is this verse
+  // How many chapters does this book have?
   () => {
-    const v = randVerse();
-    const vs = CHAPTERS[v.b][v.c - 1];
-    if (vs.length < 4) return null;
-    const a = ref(v.b, v.c, v.n);
-    return Q(v, v.t, "Which reference is this verse?", a, choices(a, () => ref(v.b, v.c, rint(1, vs.length))));
+    const b = pick(ORDER);
+    const n = chapterCount(b);
+    const opts = choices(n, near(n, 3, 1));
+    return opts && Q(null, null, "How many chapters are in " + b + "?", n, opts);
   },
-  // 6. How does the verse end
+  // How many verses does this chapter have?
   () => {
-    const v = randVerse();
-    const ws = splitWords(v.t);
-    if (ws.length < 9) return null;
-    const ans = ws.slice(-4).join(" ");
-    return Q(v, ws.slice(0, -4).join(" ") + " …", "How does the verse end?", ans,
-      choices(ans, () => splitWords(randVerse().t).slice(-4).join(" ")));
+    const b = pick(ORDER);
+    const c = rint(1, chapterCount(b));
+    const n = verses(b, c).length;
+    if (n < 5) return null;
+    const opts = choices(n, near(n, 3, 1));
+    return opts && Q(null, null, "How many verses are in " + b + " " + c + "?", n, opts);
   },
-  // 7. How does the verse begin
+  // Where is this verse?
   () => {
-    const v = randVerse();
-    const ws = splitWords(v.t);
-    if (ws.length < 9) return null;
-    const ans = ws.slice(0, 4).join(" ");
-    return Q(v, "… " + ws.slice(4).join(" "), "How does the verse begin?", ans,
-      choices(ans, () => splitWords(randVerse().t).slice(0, 4).join(" ")));
-  },
-  // 8. Which chapter
-  () => {
-    const v = randVerse();
-    const a = "Chapter " + v.c;
-    return Q(v, v.t, "Which chapter of " + v.b + "?", a,
-      choices(a, () => { const k = rint(1, CHAPTERS[v.b].length); return k !== v.c ? "Chapter " + k : null; }));
-  },
-  // 9. Which verse number
-  () => {
-    const v = randVerse();
-    const len = CHAPTERS[v.b][v.c - 1].length;
-    return Q(v, v.t, "Which verse number is this, in " + v.b + " " + v.c + "?", v.n, choices(v.n, () => rint(1, len)));
-  },
-  // 10. How many words in the verse
-  () => {
-    const v = randVerse();
-    const n = splitWords(v.t).length;
-    return Q(v, v.t, "How many words are in this verse?", n, choices(n, () => Math.max(1, n + rint(-5, 5))));
-  },
-  // 11. How many verses in the chapter
-  () => {
-    const v = randVerse();
-    const n = CHAPTERS[v.b][v.c - 1].length;
-    return Q(v, v.t, "How many verses are in " + v.b + " " + v.c + "?", n, choices(n, near(n, 5)));
-  },
-  // 12. How many chapters in the book
-  () => {
-    const v = randVerse();
-    const n = CHAPTERS[v.b].length;
-    return Q(v, v.t, "How many chapters are in " + v.b + "?", n, choices(n, near(n, 6)));
-  },
-  // 13. How many verses in the book
-  () => {
-    const v = randVerse();
-    const n = verseCount(v.b);
-    return Q(v, v.t, "How many verses are in " + v.b + "?", n, choices(n, () => Math.max(1, n + rint(-60, 60))));
-  },
-  // 14. Which book comes after
-  () => {
-    const v = randVerse();
-    const i = ORDER.indexOf(v.b);
-    if (i >= ORDER.length - 1) return null;
-    return Q(v, v.t, "Which book comes after " + v.b + "?", ORDER[i + 1], choices(ORDER[i + 1], bookOf));
-  },
-  // 15. Which book comes before
-  () => {
-    const v = randVerse();
-    const i = ORDER.indexOf(v.b);
-    if (i < 1) return null;
-    return Q(v, v.t, "Which book comes before " + v.b + "?", ORDER[i - 1], choices(ORDER[i - 1], bookOf));
-  },
-  // 16. Which book is number N
-  () => {
-    const n = rint(1, ORDER.length);
-    const a = ORDER[n - 1];
-    return Q(randVerse(), "", "Which book is number " + n + " in the Bible?", a, choices(a, bookOf));
-  },
-  // 17. Which book contains this phrase
-  () => {
-    const v = randVerse();
-    const ws = splitWords(v.t);
-    if (ws.length < 6) return null;
-    const s = rint(0, ws.length - 4);
-    return Q(v, ws.slice(s, s + 4).join(" "), "Which book contains this phrase?", v.b, choices(v.b, bookOf));
-  },
-  // 18. Longest word
-  () => {
-    const v = randVerse();
-    const ws = plainWords(v.t).map(lettersOnly);
-    if (ws.length < 4) return null;
-    const max = Math.max(...ws.map(w => w.length));
-    const top = ws.filter(w => w.length === max);
-    if (top.length !== 1) return null;
-    const others = shuffle([...new Set(ws.filter(w => w !== top[0]))]).slice(0, 3);
-    if (others.length < 3) return null;
-    return Q(v, v.t, "Which is the longest word in this verse?", top[0], shuffle([top[0], ...others]));
-  },
-  // 19. Exact wording
-  () => {
-    const v = randVerse();
-    const ws = splitWords(v.t);
-    if (ws.length < 8) return null;
-    const s = rint(0, ws.length - 6);
-    const phrase = ws.slice(s, s + 6).join(" ");
-    const gen = () => {
-      const d = splitWords(randVerse().t);
-      if (d.length < 2) return null;
-      const w = ws.slice(s, s + 6);
-      w[rint(0, 5)] = pick(d);
-      return w.join(" ");
-    };
-    return Q(v, "", "Which wording is exactly in the Bible?", phrase, choices(phrase, gen));
-  },
-  // 20. True or false: is this wording exact
-  () => {
-    const v = randVerse();
-    const ws = splitWords(v.t);
-    const altered = Math.random() < 0.5;
-    let shown = v.t;
-    if (altered) {
-      const cands = ws.map((w, i) => ({ w, i })).filter(x => PLAIN.test(x.w) && lettersOnly(x.w).length >= 5);
-      if (!cands.length) return null;
-      const p = pick(cands);
-      const repl = lettersOnly(pick(plainWords(randVerse().t)) ?? "");
-      const old = lettersOnly(p.w);
-      if (!repl || repl === old) return null;
-      const nw = ws.slice();
-      nw[p.i] = p.w.replace(old, repl);
-      shown = nw.join(" ");
-    }
-    return Q(v, shown, "Is this exact wording in the Bible?", altered ? "False" : "True", ["True", "False"]);
-  },
-  // 21. Which reference contains this word
-  () => {
-    const v = randVerse();
-    const cands = plainWords(v.t);
-    if (!cands.length) return null;
-    const x = lettersOnly(pick(cands));
-    const a = ref(v.b, v.c, v.n);
-    return Q(v, "", "Which reference contains the word “" + x + "”?", a, choices(a, () => {
-      const d = randVerse();
-      return d.t.toLowerCase().includes(x.toLowerCase()) ? null : ref(d.b, d.c, d.n);
-    }));
-  },
-  // 22. Which testament
-  () => {
-    const v = randVerse();
-    const a = TESTAMENT[v.b] === "ot" ? "Old Testament" : "New Testament";
-    return Q(v, v.t, "Which testament is " + v.b + " in?", a, ["Old Testament", "New Testament"]);
-  },
-  // 23. Which Gospel
-  () => {
-    const G = ["Matthew", "Mark", "Luke", "John"];
-    const v = randVerse();
-    if (!G.includes(v.b)) return null;
-    return Q(v, v.t, "Which Gospel is this verse from?", v.b, choices(v.b, () => pick(G)));
-  },
-  // 24. How many letters in a word
-  () => {
-    const v = randVerse();
-    const pw = plainWords(v.t);
-    if (!pw.length) return null;
-    const w = lettersOnly(pick(pw));
-    const n = w.length;
-    return Q(v, "", "How many letters are in the word “" + w + "”?", n, choices(n, () => Math.max(2, n + rint(-3, 3))));
+    const v = goodVerse();
+    if (!v) return null;
+    const answer = ref(v.b, v.c, v.n);
+    const opts = choices(answer, () => {
+      const c = rint(1, chapterCount(v.b));
+      const n = rint(1, verses(v.b, c).length);
+      return ref(v.b, c, n);
+    });
+    return opts && Q(v, v.t, "Where is this verse?", answer, opts);
   }
 ];
 
 function newQuestion() {
   for (let t = 0; t < 400; t++) {
-    const q = pick(QUESTIONS)();
+    const q = pick(QUESTION_TYPES)();
     if (q) return q;
   }
-  // Practically unreachable: a chapter question with fixed choices.
-  const v = randVerse();
-  const opts = ["Chapter " + v.c];
-  for (let k = 1; opts.length < 4 && k <= CHAPTERS[v.b].length; k++) if (k !== v.c) opts.push("Chapter " + k);
-  return Q(v, v.t, "Which chapter of " + v.b + "?", "Chapter " + v.c, shuffle(opts));
+  const v = goodVerse() || randVerse();
+  return Q(v, v.t, "Where is this verse?", ref(v.b, v.c, v.n), shuffle([ref(v.b, v.c, v.n), ref(v.b, v.c, v.n + 1), ref(v.b, v.c + 1, 1), ref(v.b, Math.max(1, v.c - 1), 1)]));
 }
 
 function answer(choice) {
