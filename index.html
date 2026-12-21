@@ -390,9 +390,31 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .quiz-q + .quiz-q { animation-delay: 80ms; }
 @keyframes correctPop { 0% { transform: scale(.97); } 55% { transform: scale(1.035); } 100% { transform: scale(1); } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.loading { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-style: italic; }
+.loading i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: inline-block; animation: loadDot 1.1s ease-in-out infinite; }
+.loading i:nth-child(3) { animation-delay: .15s; }
+.loading i:nth-child(4) { animation-delay: .3s; }
+@keyframes loadDot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+#main.swap { animation: fadeUp .38s cubic-bezier(.22, 1, .36, 1) both; }
 .colour-key { display: flex; flex-wrap: wrap; gap: 12px 18px; }
 .key-item { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); }
 .key-item .swatch { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 2px solid var(--glass-edge); }
+@media (max-width: 420px) {
+  .brand h1 { font-size: 30px; }
+  .tab { padding: 6px 10px; font-size: 12.5px; }
+  .reader { padding: 16px 12px 14px; }
+  .reader-head h2 { font-size: 34px; }
+  .text { font-size: 18px; line-height: 1.66; }
+  .verse { padding: 9px 2px; }
+  .card { padding: 16px; gap: 12px; }
+  .card h2 { font-size: 28px; }
+  .card .verse-line, .verse-line { font-size: 20px; }
+  .btn, .field { padding: 11px 16px; }
+  .opt { padding: 11px 16px; }
+  .opt-grid, .remind-row { gap: 10px; }
+  .dot { width: 36px; height: 36px; }
+  .hlbar { gap: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
@@ -480,6 +502,7 @@ let trKey = store.get("lectio-translation", "kjv");
 let fontChoice = store.get("scripture-font", "standard");
 let themeChoice = store.get("scripture-theme", "system");
 if (!["system", "light", "dark"].includes(themeChoice)) themeChoice = "system";
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 function isDark() { return themeChoice === "dark" || (themeChoice === "system" && !!(darkQuery && darkQuery.matches)); }
 let cvdChoice = store.get("scripture-cvd", "standard");
@@ -1021,6 +1044,16 @@ function verseOfDay() {
 }
 
 function renderToday(main) {
+  if (view.book && view.chapter && view.tab !== "bible") {
+    const cont = el("section", "glass card continue-card");
+    cont.append(el("p", "eyebrow", "Continue reading"), el("h2", null, view.book + " " + view.chapter));
+    const go = el("button", "btn", "Open " + view.book + " " + view.chapter);
+    go.type = "button";
+    go.style.justifySelf = "start";
+    go.onclick = () => setView({ tab: "bible" });
+    cont.append(go);
+    main.append(cont);
+  }
   const days = new Set(store.get("lectio-days", []));
   const n = streak();
   const streakCard = el("section", "glass card streak-card");
@@ -1134,7 +1167,7 @@ function reflect(v, out, btn) {
   out.hidden = false;
   if (!askClaude && !onlineApp) { out.textContent = "Reflections are not available in this view."; return; }
   btn.disabled = true;
-  out.textContent = "Thinking…";
+  out.replaceChildren(loadingEl());
   const prompt =
     "Give a short, warm reflection (at most 90 words, plain prose, no lists) on this Bible verse (" + trName() + ") for someone starting their day.\n\n" +
     ref(v.b, v.c, v.n) + ": \"" + v.t + "\"";
@@ -1321,6 +1354,14 @@ function answer(choice) {
   store.set("scripture-quiz", quiz);
   render();
 }
+// One loading indicator, used wherever the app waits for a response.
+function loadingEl(text = "Thinking") {
+  const wrap = el("span", "loading");
+  wrap.setAttribute("role", "status");
+  wrap.append(document.createTextNode(text), el("i"), el("i"), el("i"));
+  return wrap;
+}
+let lastTab = null;
 let lastQuizQ = null;
 function renderQuiz(main) {
   if (!quizQ) quizQ = newQuestion();
@@ -1534,6 +1575,13 @@ function optGroup(title, items, current, onPick) {
 }
 function renderSettings(main) {
   main.append(el("h2", "section", "Settings"));
+  const dataNote = el("p", "opt-note", "Highlights, reading progress, quiz scores and settings are saved on this device. They stay after you close and reopen the app.");
+  main.append(dataNote);
+  if (navigator.storage && navigator.storage.persisted) {
+    navigator.storage.persisted().then(ok => {
+      dataNote.textContent += ok ? " The browser has agreed to keep them." : " The browser may clear them if storage runs low.";
+    }).catch(() => {});
+  }
   const status = el("p", "opt-note");
   main.append(optGroup("Bible version",
     Object.keys(TRANSLATIONS).map(k => [k, TRANSLATIONS[k].label]),
@@ -1598,6 +1646,8 @@ function render() {
   renderBookTabs();
   const main = $("main");
   main.replaceChildren();
+  main.classList.toggle("swap", view.tab !== lastTab);
+  lastTab = view.tab;
   const showSide = view.tab === "bible";
   renderSide(showSide);
   if (view.tab === "bible") renderBible(main);
@@ -1644,7 +1694,7 @@ function openOverview(b, c, n, text, anchorEl, isPassage) {
   overviewCtl?.abort();
   popAnchor = anchorEl;
   $("pop-ref").textContent = ref(b, c, n);
-  out.textContent = askClaude || onlineApp ? "Thinking…" : "Overviews are not available in this view.";
+  out.replaceChildren(askClaude || onlineApp ? loadingEl() : document.createTextNode("Overviews are not available in this view."));
   box.hidden = false;
   placePop();
   if (!askClaude && !onlineApp) return;
