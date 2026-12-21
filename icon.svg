@@ -1,4 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#fffdf6"/>
-  <path d="M256 96 V416 M160 202 H352" fill="none" stroke="#c9a227" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fffdf6"/>
+      <stop offset="1" stop-color="#f3e2a8"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#e8c24f" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#b8861c" stop-opacity="0.95"/>
+    </linearGradient>
+    <filter id="depth" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#7a5200" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g filter="url(#depth)">
+    <path d="M256 96 V416 M160 202 H352" fill="none" stroke="url(#glass)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- thin glass highlight along the upper-left edge -->
+  <path d="M244 112 V196 M168 188 H236" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="7" stroke-linecap="round"/>
 </svg>
