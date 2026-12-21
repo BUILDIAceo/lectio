@@ -186,6 +186,9 @@ button, select, input { font: inherit; color: inherit; }
 .chat-back, .chat-send { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border-radius: 999px; flex: none; }
 .chat-send { width: 44px; height: 44px; }
 .chat-list-empty { color: var(--muted); font-size: 14px; margin: 0; }
+.chat-group { margin: 14px 0 4px; }
+.chat-del { margin-left: auto; font-size: 14px; }
+.lock-card { justify-self: start; max-width: 520px; }
 .chat-when { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 @media (min-width: 900px) {
   .chat-body { grid-template-columns: 240px minmax(0, 1fr); }
@@ -514,6 +517,7 @@ body.dark .quiz-feedback.bad { color: #f87171; }
   <header class="chat-top glass">
     <button class="btn chat-back" id="chat-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <p class="chat-title" id="chat-title"></p>
+    <button class="btn chat-del" id="chat-del" type="button" hidden>Delete chat</button>
   </header>
   <div class="chat-body">
     <aside class="glass chat-side">
@@ -844,8 +848,29 @@ function placePill(wrap, target) {
   pill.style.transform = "translateX(" + target.offsetLeft + "px)";
   requestAnimationFrame(() => pill.classList.remove("still"));
 }
+// Reading lock (optional, in Settings): the other tabs stay locked until a chapter is marked read today.
+// Bible and Settings are never locked, so the reader can always get in and turn the lock off.
+const GATED = ["today", "search", "quiz", "pray", "marks"];
+const gateOn = () => !!store.get("lectio-gate", false);
+const readToday = () => (store.get("lectio-days", []) || []).includes(dayKey(new Date()));
+const gateLocked = tab => gateOn() && GATED.includes(tab) && !readToday();
 function renderTabs() {
   segmented($("tabs"), TABS, view.tab, key => setView({ tab: key }));
+  document.querySelectorAll("#tabs .tab").forEach(b => {
+    const label = (TABS.find(x => x[0] === b.dataset.key) || [])[1] || "";
+    b.textContent = gateLocked(b.dataset.key) ? label + " 🔒" : label;
+  });
+}
+function renderLocked(main) {
+  const card = el("section", "glass card lock-card");
+  card.append(el("p", "eyebrow", "Locked"), el("h2", null, "Read a chapter to unlock"),
+    el("p", "opt-note", "The reading lock is on in Settings. Mark any chapter as read today and the other tabs open."));
+  const go = el("button", "btn", "Go to the Bible");
+  go.type = "button";
+  go.style.justifySelf = "start";
+  go.onclick = () => setView({ tab: "bible" });
+  card.append(go);
+  main.append(card);
 }
 
 function renderSubTabs() {
@@ -1118,10 +1143,20 @@ function renderToday(main) {
   if (chats.length) {
     const card = el("section", "glass card");
     card.append(el("p", "eyebrow", "Conversations"), el("h2", null, chats.length + " saved " + (chats.length === 1 ? "chat" : "chats")));
-    const open = el("button", "btn", "Open chats");
+    const recent = [...chats].sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    const list = el("div", "book-list");
+    recent.slice(0, 3).forEach(c => {
+      const btn = el("button", "book-btn");
+      btn.type = "button";
+      btn.append(document.createTextNode(c.title), el("span", "bc", new Date(c.updated || Date.now()).toLocaleDateString()));
+      btn.onclick = () => openChat(c.id);
+      list.append(btn);
+    });
+    card.append(list);
+    const open = el("button", "btn", "All conversations");
     open.type = "button";
     open.style.justifySelf = "start";
-    open.onclick = () => openChat(chats[0].id);
+    open.onclick = () => openChat(recent[0].id);
     card.append(open);
     main.append(card);
   }
@@ -1683,6 +1718,11 @@ function renderSettings(main) {
     }).catch(() => {});
   }
   const status = el("p", "opt-note");
+  main.append(optGroup("Reading lock",
+    [["off", "Off"], ["on", "On: read a chapter each day to unlock the other tabs"]],
+    gateOn() ? "on" : "off",
+    key => { store.set("lectio-gate", key === "on"); render(); }));
+  main.append(el("p", "opt-note", "When on, Today, Search, Quiz, Pray and Highlights stay locked until you mark a chapter as read that day. The Bible and Settings are always open."));
   main.append(optGroup("Bible version",
     Object.keys(TRANSLATIONS).map(k => [k, TRANSLATIONS[k].label]),
     trKey,
@@ -1769,7 +1809,8 @@ function render() {
   lastTab = view.tab;
   const showSide = view.tab === "bible";
   renderSide(showSide);
-  if (view.tab === "bible") renderBible(main);
+  if (gateLocked(view.tab)) renderLocked(main);
+  else if (view.tab === "bible") renderBible(main);
   else if (view.tab === "today") renderToday(main);
   else if (view.tab === "search") renderSearch(main);
   else if (view.tab === "quiz") renderQuiz(main);
@@ -1854,7 +1895,12 @@ function renderChat() {
   const chat = chats.find(c => c.id === activeChatId);
   const list = $("chat-list");
   list.replaceChildren();
-  chats.forEach(c => {
+  // Grouped by book, in Bible order; newest conversation first within each book.
+  const sorted = [...chats].sort((a, b) => (bookIndex(chatBook(a)) - bookIndex(chatBook(b))) || ((b.updated || 0) - (a.updated || 0)));
+  let lastBook = null;
+  sorted.forEach(c => {
+    const bk = chatBook(c);
+    if (bk !== lastBook) { list.append(el("p", "eyebrow chat-group", bk)); lastBook = bk; }
     const btn = el("button", "book-btn");
     btn.type = "button";
     const turns = c.messages.filter(m => !m.hidden).length;
@@ -1863,6 +1909,7 @@ function renderChat() {
     btn.onclick = () => { chatCtl?.abort(); activeChatId = c.id; renderChat(); };
     list.append(btn);
   });
+  $("chat-del").hidden = !chat;
   $("chat-title").textContent = chat ? chat.title : "Conversations";
   const log = $("chat-log");
   log.replaceChildren();
@@ -1916,6 +1963,18 @@ async function sendChat(text) {
 }
 
 $("chat-back").onclick = closeChat;
+// Book name from a conversation title such as "1 John 3:16" or "Song of Solomon 2:1".
+const chatBook = c => ((c.title || "").match(/^(.*?) \d+(?::\d+)?$/) || [, c.title || ""])[1];
+const bookIndex = b => { const i = ORDER.indexOf(b); return i < 0 ? 999 : i; };
+$("chat-del").onclick = () => {
+  const chat = chats.find(c => c.id === activeChatId);
+  if (!chat || !confirm("Delete this conversation? This cannot be undone.")) return;
+  chatCtl?.abort();
+  chats = chats.filter(c => c.id !== chat.id);
+  saveChats();
+  activeChatId = null;
+  renderChat();
+};
 $("chat-form").addEventListener("submit", e => {
   e.preventDefault();
   const input = $("chat-input");
