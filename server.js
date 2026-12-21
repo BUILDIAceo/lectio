@@ -30,6 +30,7 @@ const FILES = {
   "/apple-touch-icon.png": ["apple-touch-icon.png", "image/png"],
   "/icon-192.png": ["icon-192.png", "image/png"],
   "/icon-512-square.png": ["icon-512-square.png", "image/png"],
+  "/icon-dark-512.png": ["icon-dark-512.png", "image/png"],
   "/manifest.webmanifest": ["manifest.webmanifest", "application/manifest+json"]
 };
 

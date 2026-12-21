@@ -23,4 +23,5 @@
   <g filter="url(#depth)">
     <path d="M256 98 V414 M162 204 H350" fill="none" stroke="url(#glass)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
+  <rect x="14" y="14" width="484" height="484" rx="100" fill="none" stroke="#e9b24a" stroke-opacity="0.3" stroke-width="3"/>
 </svg>

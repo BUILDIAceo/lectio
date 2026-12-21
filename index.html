@@ -1004,7 +1004,26 @@ function verseOfDay() {
   return null;
 }
 
+function darkIconPrompt() {
+  if (!isDark() || store.get("scripture-dark-icon-dismissed", false)) return null;
+  const card = el("section", "glass card dark-icon-card");
+  card.append(el("p", "eyebrow", "Dark mode is on"));
+  card.append(el("p", "opt-note", "Want a matching icon on your Home Screen? Save the dark icon, delete the Scripture icon, then add this site to your Home Screen again and choose the saved image."));
+  const row = el("div", "opt-grid");
+  const get = el("a", "btn", "Get the dark icon");
+  get.href = "icon-dark-512.png";
+  get.download = "scripture-dark-icon.png";
+  const later = el("button", "opt", "Not now");
+  later.type = "button";
+  later.onclick = () => { store.set("scripture-dark-icon-dismissed", true); render(); };
+  row.append(get, later);
+  card.append(row);
+  return card;
+}
+
 function renderToday(main) {
+  const prompt = darkIconPrompt();
+  if (prompt) main.append(prompt);
   const days = new Set(store.get("lectio-days", []));
   const n = streak();
   const streakCard = el("section", "glass card streak-card");
@@ -1379,7 +1398,22 @@ const PRAYERS = [
 ];
 // Prayer reminders: they fire while this page is open, because a closed page cannot be woken by the browser.
 const REMIND_KEY = "scripture-remind";
-let remind = store.get(REMIND_KEY, { morning: { on: false, time: "07:30" }, evening: { on: false, time: "21:00" } });
+let remind = store.get(REMIND_KEY, { morning: { on: true, time: "07:30" }, evening: { on: true, time: "21:00" } });
+if (!store.get("scripture-remind-default-on", false)) {
+  remind.morning.on = true;
+  remind.evening.on = true;
+  store.set("scripture-remind-default-on", true);
+  store.set(REMIND_KEY, remind);
+}
+// Browsers only show the permission prompt after a tap, so the first tap anywhere asks once.
+function askNotifyOnFirstTap() {
+  if (!canNotify() || Notification.permission !== "default") return;
+  const once = () => {
+    document.removeEventListener("pointerup", once, true);
+    Notification.requestPermission().then(() => scheduleReminders()).catch(() => {});
+  };
+  document.addEventListener("pointerup", once, true);
+}
 let remindTimers = [];
 const canNotify = () => "Notification" in window;
 
@@ -1421,6 +1455,19 @@ function remindCard() {
     ? "Reminders arrive while this page is open. Your browser will ask permission the first time you switch one on."
     : "Notifications are not available in this browser or view, so reminders cannot be sent here.";
   card.append(status);
+  const wantsReminders = remind.morning.on || remind.evening.on;
+  if (canNotify() && wantsReminders && Notification.permission !== "granted") {
+    const allow = el("button", "btn", Notification.permission === "denied" ? "Notifications blocked" : "Allow notifications");
+    allow.type = "button";
+    allow.disabled = Notification.permission === "denied";
+    allow.onclick = async () => {
+      const perm = await Notification.requestPermission().catch(() => "denied");
+      if (perm === "granted") scheduleReminders();
+      render();
+    };
+    allow.style.justifySelf = "start";
+    card.append(allow);
+  }
   ["morning", "evening"].forEach(key => {
     const row = el("div", "remind-row");
     const label = el("span", null, key === "morning" ? "Morning prayer" : "Evening prayer");
@@ -1670,6 +1717,7 @@ async function loadClaude() {
 }
 
 scheduleReminders();
+if (remind.morning.on || remind.evening.on) askNotifyOnFirstTap();
 loadClaude();
 render();
 </script>
