@@ -215,8 +215,8 @@ body::before {
 .opt { display: block; width: 100%; text-align: left; padding: 12px 16px; border-radius: 14px; background: var(--glass-strong); border: 1px solid var(--glass-edge); cursor: pointer; color: var(--ink); font-weight: 500; }
 .opt:disabled { cursor: default; }
 .opt.right { background: var(--ok-bg); }
-.opt.wrong { background: var(--bad-bg); border: 2px dotted #b45309; }
-body.dark .opt.wrong { border-color: #f59e0b; }
+.opt.wrong { background: var(--bad-bg); border: 2px dotted #dc143c; }
+body.dark .opt.wrong { border-color: #f87171; }
 .quiz-row { display: flex; gap: 12px; align-items: center; margin-top: 18px; flex-wrap: wrap; }
 /* Easing: tabs and buttons glide, the page rises in */
 .tab, .btn, .book-btn, .field {
@@ -376,6 +376,20 @@ body.dark.cvd-rg, body.dark.cvd-by, body.dark.cvd-mono { --ink: #f2f2f2; }
 .streak-day.today .wd { color: var(--ink); }
 body.dark .streak-day.on .dot { color: #1b1200; }
 @keyframes dotIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.typed-row { display: flex; gap: 8px; align-items: center; }
+.quiz-input { flex: 1; min-width: 0; padding: 12px 14px; font: 17px var(--serif); }
+.quiz-feedback { margin: 10px 0 0; font-weight: 600; }
+.quiz-feedback.good { color: #15803d; }
+.quiz-feedback.bad { color: #dc143c; }
+body.dark .quiz-feedback.good { color: #86efac; }
+body.dark .quiz-feedback.bad { color: #f87171; }
+.quiz-opts.enter .opt { animation: fadeUp .45s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+.quiz-opts .opt.right { animation: correctPop .55s cubic-bezier(.22, 1, .36, 1); }
+.quiz-opts .opt.wrong { animation: shake .42s cubic-bezier(.36, .07, .19, .97); }
+.quiz-q.quiz-q { animation: fadeUp .45s cubic-bezier(.22, 1, .36, 1) backwards; }
+.quiz-q + .quiz-q { animation-delay: 80ms; }
+@keyframes correctPop { 0% { transform: scale(.97); } 55% { transform: scale(1.035); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 .colour-key { display: flex; flex-wrap: wrap; gap: 12px 18px; }
 .key-item { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); }
 .key-item .swatch { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 2px solid var(--glass-edge); }
