@@ -175,6 +175,12 @@ button, select, input { font: inherit; color: inherit; }
 .msg.user { align-self: flex-end; background: var(--glass); }
 .msg.assistant { align-self: flex-start; }
 .msg .loading { font-family: var(--sans); }
+.msg .ov-p { margin: 0 0 12px; }
+.msg .ov-p:last-child { margin-bottom: 0; }
+.msg .ov-h1 { margin: 18px 0 10px; }
+.msg .ov-head2 { margin: 16px 0 8px; }
+.msg .ov-sub { margin: 14px 0 6px; }
+.msg > :first-child { margin-top: 0; }
 .chat-form { display: flex; gap: 10px; align-items: flex-end; padding-top: 10px; border-top: 1px solid var(--glass-edge); }
 .chat-input { flex: 1; resize: none; min-height: 44px; max-height: 160px; font: 16px/1.4 var(--sans); border-radius: 18px; padding: 10px 14px; }
 .chat-back, .chat-send { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border-radius: 999px; flex: none; }
@@ -343,7 +349,7 @@ body.cvd-mono .hlrow[data-c="blue"] { border-left-color: #808080; }
 body.cvd-mono .dot.pink, body.cvd-mono .swatch.pink { background: #4d4d4d; }
 body.cvd-mono .hlrow[data-c="pink"] { border-left-color: #4d4d4d; }
 /* Whole-app colour-vision palettes: accent, quiz answers, highlights strength, background. */
-body.cvd-rg { --accent: #0072b2; --gold: #0072b2; --ink: #1a1a1a; }
+body.cvd-rg { --accent: color-mix(in srgb, #0072b2 calc(var(--cvd-k, 1) * 100%), #7a4a00); --gold: var(--accent); --ink: #1a1a1a; }
 body.cvd-rg::before { display: none; }
 body.cvd-rg .opt.right { background: rgba(0,114,178,0.22); border: 2px solid #0072b2; }
 body.cvd-rg .opt.wrong { background: rgba(230,159,0,0.32); border: 2px dotted #b36b00; }
@@ -351,7 +357,7 @@ body.cvd-rg .hlrow mark.hl.yellow.strong { background: var(--mark-yellow); }
 body.cvd-rg .hlrow mark.hl.green.strong { background: var(--mark-green); }
 body.cvd-rg .hlrow mark.hl.blue.strong { background: var(--mark-blue); }
 body.cvd-rg .hlrow mark.hl.pink.strong { background: var(--mark-pink); }
-body.cvd-by { --accent: #222222; --gold: #222222; --ink: #1a1a1a; }
+body.cvd-by { --accent: color-mix(in srgb, #222222 calc(var(--cvd-k, 1) * 100%), #7a4a00); --gold: var(--accent); --ink: #1a1a1a; }
 body.cvd-by::before { display: none; }
 body.cvd-by .opt.right { background: rgba(153,153,153,0.38); border: 2px solid #444444; }
 body.cvd-by .opt.wrong { background: rgba(213,94,0,0.30); border: 2px dotted #d55e00; }
@@ -359,7 +365,7 @@ body.cvd-by .hlrow mark.hl.yellow.strong { background: var(--mark-yellow); }
 body.cvd-by .hlrow mark.hl.green.strong { background: var(--mark-green); }
 body.cvd-by .hlrow mark.hl.blue.strong { background: var(--mark-blue); }
 body.cvd-by .hlrow mark.hl.pink.strong { background: var(--mark-pink); }
-body.cvd-mono { --accent: #222222; --gold: #222222; --ink: #1a1a1a; }
+body.cvd-mono { --accent: color-mix(in srgb, #222222 calc(var(--cvd-k, 1) * 100%), #7a4a00); --gold: var(--accent); --ink: #1a1a1a; }
 body.cvd-mono::before { display: none; }
 body.cvd-mono .opt.right { background: rgba(255,255,255,0.95); border: 2px solid #222222; }
 body.cvd-mono .opt.wrong { background: rgba(77,77,77,0.22); border: 2px dotted #222222; }
@@ -378,10 +384,10 @@ body.dark::before { display: none; }
 body.dark .btn[aria-pressed="true"]:not(.read-btn), body.dark .read-btn[aria-pressed="true"], body.dark .remind-row .btn[aria-pressed="true"] { color: #1b1200; }
 body.dark .verse.speaking .text, body.dark .text mark.hl, body.dark .hlrow mark.hl.strong { color: #1b1200; }
 /* Highlights stay readable on the dark page: solid enough for dark text */
-body.dark { --mark-yellow: rgba(255, 200, 60, 0.85); --mark-green: rgba(134, 239, 172, 0.85); --mark-blue: rgba(147, 197, 253, 0.85); --mark-pink: rgba(249, 168, 212, 0.85); }
+body.dark:not(.cvd-rg):not(.cvd-by):not(.cvd-mono) { --mark-yellow: rgba(255, 200, 60, 0.85); --mark-green: rgba(134, 239, 172, 0.85); --mark-blue: rgba(147, 197, 253, 0.85); --mark-pink: rgba(249, 168, 212, 0.85); }
 /* Colour-vision palettes keep their contrast on dark backgrounds */
-body.dark.cvd-rg { --accent: #56b4e9; --gold: #56b4e9; }
-body.dark.cvd-by, body.dark.cvd-mono { --accent: #e6e6e6; --gold: #e6e6e6; }
+body.dark.cvd-rg { --accent: color-mix(in srgb, #56b4e9 calc(var(--cvd-k, 1) * 100%), #e9b24a); --gold: var(--accent); }
+body.dark.cvd-by, body.dark.cvd-mono { --accent: color-mix(in srgb, #e6e6e6 calc(var(--cvd-k, 1) * 100%), #e9b24a); --gold: var(--accent); }
 body.dark.cvd-rg, body.dark.cvd-by, body.dark.cvd-mono { --ink: #f2f2f2; }
 
 /* Animations: entry, press and live feedback. All stop under reduced motion. */
@@ -1982,7 +1988,7 @@ function openOverview(b, c, n, text, anchorEl, isPassage) {
     "Write a short overview of this Bible " + what + " (" + trName() + ") for a general reader.\n\n" +
     "Reference: " + ref(b, c, n) + (isPassage ? " (highlighted part)" : "") + "\n" +
     (isPassage ? "Passage" : "Verse") + ": \"" + text + "\"\n\n" +
-    "Format the reply in Markdown. Start with one line beginning '## ' that gives a short title. Then write two or three sections, each starting with a line beginning '### ' that gives a subheading, followed by one short paragraph. Cover what the verse says, where it sits in its book, and why it matters. No bullet lists. At most 170 words.";
+    "Format the reply in Markdown using bold text only, with no headings. Start with one line in bold that gives a short title. Then write two or three sections, each starting with a bold lead-in phrase on its own line, followed by one short paragraph. Cover what the verse says, where it sits in its book, and why it matters. No bullet lists. At most 170 words.";
   askAI(prompt, {
     signal: overviewCtl.signal,
     modelTier: "quick",
