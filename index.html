@@ -177,6 +177,8 @@ button, select, input { font: inherit; color: inherit; }
 .msg .loading { font-family: var(--sans); }
 .chat-form { display: flex; gap: 10px; align-items: flex-end; padding-top: 10px; border-top: 1px solid var(--glass-edge); }
 .chat-input { flex: 1; resize: none; min-height: 44px; max-height: 160px; font: 16px/1.4 var(--sans); border-radius: 18px; padding: 10px 14px; }
+.chat-back, .chat-send { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border-radius: 999px; flex: none; }
+.chat-send { width: 44px; height: 44px; }
 .chat-list-empty { color: var(--muted); font-size: 14px; margin: 0; }
 .chat-when { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 @media (min-width: 900px) {
@@ -267,8 +269,9 @@ body.dark .opt.wrong { border-color: #f87171; }
 .bc { font-style: italic; font-size: 13px; }
 /* Overview headings */
 .ov-body { white-space: normal; }
-.ov-head2 { font: italic 600 19px/1.3 var(--serif); margin: 4px 0 6px; color: var(--gold); }
-.ov-sub { font: italic 600 15.5px/1.3 var(--serif); margin: 12px 0 4px; color: var(--ink); letter-spacing: .01em; }
+.ov-h1 { font: italic 600 26px/1.2 var(--serif); margin: 6px 0 8px; color: var(--gold); }
+.ov-head2 { font: italic 600 20px/1.3 var(--serif); margin: 8px 0 6px; color: var(--gold); }
+.ov-sub { font: italic 600 16px/1.3 var(--serif); margin: 12px 0 4px; color: var(--ink); letter-spacing: .01em; }
 .ov-p { font: 400 16px/1.6 var(--serif); margin: 0 0 6px; color: var(--ink); }
 .remind-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .remind-row > span { min-width: 140px; font-weight: 600; }
@@ -503,7 +506,7 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 
 <section id="chat" class="chat" hidden role="dialog" aria-label="Conversation">
   <header class="chat-top glass">
-    <button class="btn chat-back" id="chat-back" type="button">← Back</button>
+    <button class="btn chat-back" id="chat-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <p class="chat-title" id="chat-title"></p>
   </header>
   <div class="chat-body">
@@ -515,7 +518,7 @@ body.dark .quiz-feedback.bad { color: #f87171; }
       <div class="chat-log" id="chat-log" aria-live="polite"></div>
       <form class="chat-form" id="chat-form" autocomplete="off">
         <textarea class="field chat-input" id="chat-input" rows="1" maxlength="4000" placeholder="Ask about this passage" aria-label="Your question"></textarea>
-        <button class="btn" type="submit">Send</button>
+        <button class="btn chat-send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </form>
     </div>
   </div>
@@ -1949,7 +1952,8 @@ function renderOverview(out, text, animate = false) {
     const line = raw.trim();
     if (!line) { para = null; continue; }
     if (line.startsWith("### ")) { const h = el("h4", "ov-sub"); addWords(h, line.slice(4)); out.append(h); para = null; }
-    else if (line.startsWith("## ") || line.startsWith("# ")) { const h = el("h3", "ov-head2"); addWords(h, line.replace(/^#+\s*/, "")); out.append(h); para = null; }
+    else if (line.startsWith("## ")) { const h = el("h3", "ov-head2"); addWords(h, line.slice(3)); out.append(h); para = null; }
+    else if (line.startsWith("# ")) { const h = el("h2", "ov-h1"); addWords(h, line.slice(2)); out.append(h); para = null; }
     else {
       if (!para) { para = el("p", "ov-p"); out.append(para); }
       if (para.childNodes.length) para.append(" ");
