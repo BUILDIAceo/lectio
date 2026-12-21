@@ -848,34 +848,22 @@ function placePill(wrap, target) {
   pill.style.transform = "translateX(" + target.offsetLeft + "px)";
   requestAnimationFrame(() => pill.classList.remove("still"));
 }
-// Reading lock (optional, in Settings): the other tabs stay locked until a chapter is marked read today.
-// Bible and Settings are never locked, so the reader can always get in and turn the lock off.
-const GATED = ["today", "search", "quiz", "pray", "marks"];
+// Reading lock (optional, in Settings): while it is on and no chapter is marked read today, the whole app
+// is locked. The only open page is the current chapter, and the app opens once it is marked read.
 const gateOn = () => !!store.get("lectio-gate", false);
 const readToday = () => (store.get("lectio-days", []) || []).includes(dayKey(new Date()));
-const gateLocked = tab => gateOn() && GATED.includes(tab) && !readToday();
+const gateLocked = () => gateOn() && !readToday();
 function renderTabs() {
   segmented($("tabs"), TABS, view.tab, key => setView({ tab: key }));
   document.querySelectorAll("#tabs .tab").forEach(b => {
     const label = (TABS.find(x => x[0] === b.dataset.key) || [])[1] || "";
-    b.textContent = gateLocked(b.dataset.key) ? label + " 🔒" : label;
+    b.textContent = gateLocked() ? label + " 🔒" : label;
   });
-}
-function renderLocked(main) {
-  const card = el("section", "glass card lock-card");
-  card.append(el("p", "eyebrow", "Locked"), el("h2", null, "Read a chapter to unlock"),
-    el("p", "opt-note", "The reading lock is on in Settings. Mark any chapter as read today and the other tabs open."));
-  const go = el("button", "btn", "Go to the Bible");
-  go.type = "button";
-  go.style.justifySelf = "start";
-  go.onclick = () => setView({ tab: "bible" });
-  card.append(go);
-  main.append(card);
 }
 
 function renderSubTabs() {
   const wrap = $("subtabs");
-  wrap.hidden = view.tab !== "bible";
+  wrap.hidden = view.tab !== "bible" || gateLocked();
   if (wrap.hidden) return;
   segmented(wrap, SUBS, view.sub, key => setView({ sub: key, book: subBooks(key)[0], chapter: 1 }));
 }
@@ -891,7 +879,7 @@ window.addEventListener("resize", () => {
 // One mini tab per book in the current section, e.g. Genesis to Malachi or Matthew to Revelation.
 function renderBookTabs() {
   const wrap = $("booktabs");
-  wrap.hidden = view.tab !== "bible";
+  wrap.hidden = view.tab !== "bible" || gateLocked();
   if (wrap.hidden) return;
   const books = subBooks(view.sub);
   segmented(wrap, books.map(b => [b, b]), view.book, b => setView({ book: b, chapter: 1 }));
@@ -1027,7 +1015,13 @@ function startListening() {
 if (canSpeak()) speechSynthesis.onvoiceschanged = () => { if (view.tab === "bible") render(); };
 
 let lastReaderKey = "";
-function renderBible(main) {
+function renderBible(main, locked = false) {
+  if (locked) {
+    const banner = el("section", "glass card lock-card");
+    banner.append(el("p", "eyebrow", "Locked"), el("h2", null, "Finish this chapter to unlock"),
+      el("p", "opt-note", "The reading lock is on. Read " + view.book + " " + view.chapter + " and mark it as read to open the app."));
+    main.append(banner);
+  }
   const head = el("div", "reader-head");
   const titles = el("div");
   titles.append(el("p", "eyebrow", subLabel(view.sub)), el("h2", null, view.book + " " + view.chapter));
@@ -1053,6 +1047,7 @@ function renderBible(main) {
   });
   bookSel.value = view.book;
   bookSel.onchange = () => setView({ book: bookSel.value, chapter: 1 });
+  bookSel.disabled = locked;
 
   const readBtn = el("button", "btn read-btn", isRead(view.book, view.chapter) ? "✓ Read" : "Mark as read");
   readBtn.type = "button";
@@ -1068,6 +1063,7 @@ function renderBible(main) {
   }
   sel.value = String(view.chapter);
   sel.onchange = () => setView({ chapter: Number(sel.value) });
+  sel.disabled = locked;
   if (canSpeak()) {
     const listen = el("button", "btn listen-btn" + (speaking ? " live" : ""), speaking ? "Stop" : "Listen");
     listen.type = "button";
@@ -1108,11 +1104,11 @@ function renderBible(main) {
   const nav = el("div", "nav");
   const pb = el("button", "btn", prev ? "← " + prev.book + " " + prev.ch : "Start");
   pb.type = "button";
-  pb.disabled = !prev;
+  pb.disabled = !prev || locked;
   pb.onclick = () => jumpTo(prev.book, prev.ch);
   const nb = el("button", "btn", next ? next.book + " " + next.ch + " →" : "End");
   nb.type = "button";
-  nb.disabled = !next;
+  nb.disabled = !next || locked;
   nb.onclick = () => jumpTo(next.book, next.ch);
   nav.append(pb, nb);
   main.append(nav);
@@ -1719,10 +1715,10 @@ function renderSettings(main) {
   }
   const status = el("p", "opt-note");
   main.append(optGroup("Reading lock",
-    [["off", "Off"], ["on", "On: read a chapter each day to unlock the other tabs"]],
+    [["off", "Off"], ["on", "On: finish a chapter to unlock the app"]],
     gateOn() ? "on" : "off",
     key => { store.set("lectio-gate", key === "on"); render(); }));
-  main.append(el("p", "opt-note", "When on, Today, Search, Quiz, Pray and Highlights stay locked until you mark a chapter as read that day. The Bible and Settings are always open."));
+  main.append(el("p", "opt-note", "When on, the whole app stays locked until you mark a chapter as read that day. Only the current chapter is open until then."));
   main.append(optGroup("Bible version",
     Object.keys(TRANSLATIONS).map(k => [k, TRANSLATIONS[k].label]),
     trKey,
@@ -1799,6 +1795,7 @@ function renderMarks(main) {
 }
 
 function render() {
+  if (gateLocked() && view.tab !== "bible") { view.tab = "bible"; saveView(); }
   renderTabs();
   renderSubTabs();
   renderBookTabs();
@@ -1807,10 +1804,9 @@ function render() {
   const switched = view.tab !== lastTab;
   main.classList.toggle("swap", switched);
   lastTab = view.tab;
-  const showSide = view.tab === "bible";
+  const showSide = view.tab === "bible" && !gateLocked();
   renderSide(showSide);
-  if (gateLocked(view.tab)) renderLocked(main);
-  else if (view.tab === "bible") renderBible(main);
+  if (view.tab === "bible") renderBible(main, gateLocked());
   else if (view.tab === "today") renderToday(main);
   else if (view.tab === "search") renderSearch(main);
   else if (view.tab === "quiz") renderQuiz(main);
