@@ -368,6 +368,13 @@ body.dark.cvd-rg, body.dark.cvd-by, body.dark.cvd-mono { --ink: #f2f2f2; }
 .streak-day { flex: 1; text-align: center; padding: 8px 0; border-radius: 12px; font: 600 12px var(--sans); color: var(--muted); border: 1px solid var(--glass-edge); background: var(--glass-hover); }
 .streak-day.on { background: var(--gold); color: #fff; border-color: transparent; }
 body.dark .streak-day.on { color: #1b1200; }
+.quiz-opts.enter .opt { animation: fadeUp .45s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+.quiz-opts .opt.right { animation: correctPop .55s cubic-bezier(.22, 1, .36, 1); }
+.quiz-opts .opt.wrong { animation: shake .42s cubic-bezier(.36, .07, .19, .97); }
+.quiz-q.quiz-q { animation: fadeUp .45s cubic-bezier(.22, 1, .36, 1) backwards; }
+.quiz-q + .quiz-q { animation-delay: 80ms; }
+@keyframes correctPop { 0% { transform: scale(.97); } 55% { transform: scale(1.035); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 .colour-key { display: flex; flex-wrap: wrap; gap: 12px 18px; }
 .key-item { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); }
 .key-item .swatch { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 2px solid var(--glass-edge); }
@@ -1264,15 +1271,21 @@ function answer(choice) {
   store.set("scripture-quiz", quiz);
   render();
 }
+let lastQuizQ = null;
 function renderQuiz(main) {
   if (!quizQ) quizQ = newQuestion();
   const q = quizQ;
-  main.append(el("h2", "section", q.title));
-  main.append(el("p", "eyebrow", "Score " + quiz.right + " of " + quiz.total));
-  if (q.shown) main.append(el("p", "verse-line", "“" + q.shown + "”"));
-  const opts = el("div", "opts");
-  q.options.forEach(choice => {
+  // Animate only when a new question appears, not when an answer is picked.
+  const entering = q !== lastQuizQ;
+  lastQuizQ = q;
+  const title = el("h2", "section quiz-q", q.title);
+  main.append(title);
+  main.append(el("p", "eyebrow quiz-q", "Score " + quiz.right + " of " + quiz.total));
+  if (q.shown) main.append(el("p", "verse-line quiz-q", "“" + q.shown + "”"));
+  const opts = el("div", "opts quiz-opts" + (entering ? " enter" : ""));
+  q.options.forEach((choice, i) => {
     const bt = el("button", "opt", choice);
+    bt.style.setProperty("--i", String(i));
     bt.type = "button";
     if (q.picked) {
       bt.disabled = true;
