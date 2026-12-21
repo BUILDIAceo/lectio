@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a2115"/>
+      <stop offset="1" stop-color="#120e09"/>
+    </linearGradient>
+    <radialGradient id="blobA" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#e9b24a" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#e9b24a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#f6d56a"/>
+      <stop offset="0.5" stop-color="#d89f2a"/>
+      <stop offset="1" stop-color="#9c6a0c"/>
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="depth" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g filter="url(#blur)"><ellipse cx="256" cy="230" rx="220" ry="180" fill="url(#blobA)"/></g>
+  <g filter="url(#depth)">
+    <path d="M256 98 V414 M162 204 H350" fill="none" stroke="url(#glass)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

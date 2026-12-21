@@ -365,17 +365,17 @@ body.dark.cvd-rg, body.dark.cvd-by, body.dark.cvd-mono { --ink: #f2f2f2; }
 .btn.live::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 7px; vertical-align: middle; animation: livePulse 1.2s ease-in-out infinite; }
 .verse.speaking { animation: speakGlow 1.8s ease-in-out infinite; }
 .text mark.hl { animation: markPop .3s cubic-bezier(.22, 1, .36, 1); }
-.streak-strip { display: flex; gap: 8px; }
-.streak-day { flex: 1; text-align: center; padding: 8px 0; border-radius: 12px; font: 600 12px var(--sans); color: var(--muted); border: 1px solid var(--glass-edge); background: var(--glass-hover); }
-.streak-day.on { background: var(--gold); color: #fff; border-color: transparent; }
-body.dark .streak-day.on { color: #1b1200; }
-.quiz-opts.enter .opt { animation: fadeUp .45s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
-.quiz-opts .opt.right { animation: correctPop .55s cubic-bezier(.22, 1, .36, 1); }
-.quiz-opts .opt.wrong { animation: shake .42s cubic-bezier(.36, .07, .19, .97); }
-.quiz-q.quiz-q { animation: fadeUp .45s cubic-bezier(.22, 1, .36, 1) backwards; }
-.quiz-q + .quiz-q { animation-delay: 80ms; }
-@keyframes correctPop { 0% { transform: scale(.97); } 55% { transform: scale(1.035); } 100% { transform: scale(1); } }
-@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.streak-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.streak-num { font: italic 600 64px/1 var(--serif); color: var(--gold); }
+.streak-label { font: 500 17px var(--sans); color: var(--ink); }
+.streak-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 6px; }
+.streak-day { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 600 11px var(--sans); color: var(--muted); letter-spacing: .04em; }
+.streak-day .dot { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--glass-edge); background: var(--glass-hover); color: #fff; font-size: 15px; font-weight: 700; }
+.streak-day.on .dot { background: var(--gold); border-color: transparent; animation: dotIn .5s cubic-bezier(.22, 1, .36, 1) backwards; }
+.streak-day.today .dot { box-shadow: 0 0 0 3px var(--glass-edge), 0 0 0 5px var(--gold); }
+.streak-day.today .wd { color: var(--ink); }
+body.dark .streak-day.on .dot { color: #1b1200; }
+@keyframes dotIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .colour-key { display: flex; flex-wrap: wrap; gap: 12px 18px; }
 .key-item { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); }
 .key-item .swatch { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 2px solid var(--glass-edge); }
@@ -476,6 +476,8 @@ function applySettings() {
   b.classList.remove("font-atkinson", "font-lexend");
   if (fontChoice === "atkinson" || fontChoice === "lexend") b.classList.add("font-" + fontChoice);
   b.classList.toggle("dark", isDark());
+  const tc = document.querySelector('meta[name="theme-color"]');
+  if (tc) tc.setAttribute("content", isDark() ? "#15120d" : "#fffdf6");
   document.documentElement.style.colorScheme = isDark() ? "dark" : "light";
   ["rg", "by", "mono"].forEach(k => b.classList.remove("cvd-" + k));
   if (cvdChoice !== "standard") b.classList.add("cvd-" + cvdChoice);
@@ -1003,6 +1005,27 @@ function verseOfDay() {
 }
 
 function renderToday(main) {
+  const days = new Set(store.get("lectio-days", []));
+  const n = streak();
+  const streakCard = el("section", "glass card streak-card");
+  streakCard.append(el("p", "eyebrow", "Reading streak"));
+  const head = el("div", "streak-head");
+  head.append(el("span", "streak-num", String(n)), el("span", "streak-label", n === 1 ? "day in a row" : "days in a row"));
+  streakCard.append(head);
+  const week = el("div", "streak-week");
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const on = days.has(dayKey(d));
+    const cell = el("div", "streak-day" + (on ? " on" : "") + (i === 0 ? " today" : ""));
+    cell.title = d.toDateString() + (on ? ": read" : "");
+    cell.append(el("span", "dot", on ? "✓" : ""), el("span", "wd", d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2)));
+    week.append(cell);
+  }
+  streakCard.append(week);
+  streakCard.append(el("p", "opt-note", n ? "Mark a chapter as read today to keep it going." : "Mark a chapter as read to start a streak."));
+  main.append(streakCard);
+
   const v = verseOfDay();
   const card1 = el("section", "glass card");
   card1.append(el("p", "eyebrow", "Verse of the day"));
@@ -1043,23 +1066,7 @@ function renderToday(main) {
   go.style.justifySelf = "start";
   go.onclick = () => jumpTo(pos.book, pos.ch);
   card2.append(go);
-  const days = new Set(store.get("lectio-days", []));
-  const n = streak();
-  const card4 = el("section", "glass card");
-  card4.append(el("p", "eyebrow", "Reading streak"));
-  card4.append(el("h2", null, n + (n === 1 ? " day" : " days")));
-  const strip = el("div", "streak-strip");
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const on = days.has(dayKey(d));
-    const cell = el("span", "streak-day" + (on ? " on" : ""), d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2));
-    cell.title = d.toDateString() + (on ? ": read" : "");
-    strip.append(cell);
-  }
-  card4.append(strip);
-  card4.append(el("p", "opt-note", n ? "Keep it going: mark a chapter as read today." : "Mark a chapter as read to start a streak."));
-  main.append(card2, card3, card4);
+  main.append(card2, card3);
 }
 
 function renderSearch(main) {
@@ -1189,7 +1196,32 @@ function verseWords(t) {
 }
 const chapterCount = b => CHAPTERS[b].length;
 
+// Typed questions: the reader types the answer instead of picking one.
+function blankVerse() {
+  const v = goodVerse();
+  if (!v) return null;
+  const words = verseWords(v.t);
+  if (words.length < 6) return null;
+  const target = pick(words);
+  return { v, target, shown: v.t.replace(new RegExp("\\b" + target + "\\b"), "_____") };
+}
+const TYPED_TYPES = [
+  () => {
+    const x = blankVerse();
+    return x && { v: x.v, shown: x.shown, title: "Type the missing word", answer: x.target, options: null, typed: true, picked: null };
+  },
+  () => {
+    const v = goodVerse();
+    return v && { v, shown: v.t, title: "Type the book this verse is from", answer: v.b, options: null, typed: true, picked: null };
+  }
+];
 const QUESTION_TYPES = [
+  // Which testament is this book in?
+  () => {
+    const b = pick(ORDER);
+    const answer = TESTAMENT[b] === "ot" ? "Old Testament" : "New Testament";
+    return Q(null, null, "Which testament is " + b + " in?", answer, ["Old Testament", "New Testament"]);
+  },
   // Which book is this verse from?
   () => {
     const v = goodVerse();
@@ -1257,18 +1289,19 @@ const QUESTION_TYPES = [
 
 function newQuestion() {
   for (let t = 0; t < 400; t++) {
-    const q = pick(QUESTION_TYPES)();
+    const q = Math.random() < 0.35 ? pick(TYPED_TYPES)() : pick(QUESTION_TYPES)();
     if (q) return q;
   }
   const v = goodVerse() || randVerse();
   return Q(v, v.t, "Where is this verse?", ref(v.b, v.c, v.n), shuffle([ref(v.b, v.c, v.n), ref(v.b, v.c, v.n + 1), ref(v.b, v.c + 1, 1), ref(v.b, Math.max(1, v.c - 1), 1)]));
 }
 
+const normAnswer = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
 function answer(choice) {
   if (!quizQ || quizQ.picked) return;
   quizQ.picked = choice;
   quiz.total += 1;
-  if (choice === quizQ.answer) quiz.right += 1;
+  if (normAnswer(choice) === normAnswer(quizQ.answer)) quiz.right += 1;
   store.set("scripture-quiz", quiz);
   render();
 }
@@ -1284,7 +1317,30 @@ function renderQuiz(main) {
   main.append(el("p", "eyebrow quiz-q", "Score " + quiz.right + " of " + quiz.total));
   if (q.shown) main.append(el("p", "verse-line quiz-q", "“" + q.shown + "”"));
   const opts = el("div", "opts quiz-opts" + (entering ? " enter" : ""));
-  q.options.forEach((choice, i) => {
+  let typedFeedback = null;
+  if (q.typed) {
+    const row = el("div", "typed-row");
+    const input = el("input", "field quiz-input");
+    input.placeholder = "Type your answer";
+    input.autocomplete = "off"; input.autocapitalize = "off"; input.spellcheck = false;
+    input.setAttribute("aria-label", "Your answer");
+    const check = el("button", "btn", "Check");
+    check.type = "button";
+    const submit = () => { if (input.value.trim() && !q.picked) answer(input.value.trim()); };
+    check.onclick = submit;
+    input.onkeydown = e => { if (e.key === "Enter") submit(); };
+    if (q.picked) {
+      input.value = q.picked;
+      input.disabled = true;
+      check.disabled = true;
+      const ok = normAnswer(q.picked) === normAnswer(q.answer);
+      const feedback = el("p", "opt-note quiz-feedback " + (ok ? "good" : "bad"), ok ? "Correct." : "The answer is " + q.answer + ".");
+      typedFeedback = feedback;
+    }
+    row.append(input, check);
+    opts.append(row);
+  }
+  (q.options || []).forEach((choice, i) => {
     const bt = el("button", "opt", choice);
     bt.style.setProperty("--i", String(i));
     bt.type = "button";
@@ -1297,6 +1353,7 @@ function renderQuiz(main) {
     opts.append(bt);
   });
   main.append(opts);
+  if (typedFeedback) main.append(typedFeedback);
   if (q.picked) {
     const row = el("div", "quiz-row");
     if (q.v) {
