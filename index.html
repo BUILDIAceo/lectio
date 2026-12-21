@@ -1777,6 +1777,7 @@ function render() {
 let chats = store.get("scripture-chats", []);
 let activeChatId = null;
 let chatCtl = null;
+const freshReplies = new WeakSet(); // replies that have not been shown yet, so they fade in once
 const saveChats = () => store.set("scripture-chats", chats.slice(0, 30));
 
 // A new conversation starts from the overview: the passage is kept as hidden context.
@@ -1850,7 +1851,15 @@ function renderChat() {
   log.replaceChildren();
   if (!chat) { log.append(el("p", "chat-list-empty", "No conversation open. Start one from an overview.")); }
   else {
-    chat.messages.filter(m => !m.hidden).forEach(m => log.append(el("div", "msg " + m.role, m.content.replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, ""))));
+    chat.messages.filter(m => !m.hidden).forEach(m => {
+      const node = el("div", "msg " + m.role);
+      const clean = m.content.replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, "");
+      if (m.role === "assistant" && freshReplies.has(m)) {
+        freshReplies.delete(m);
+        typeWords(node, clean); // word by word, like the overview
+      } else node.textContent = clean;
+      log.append(node);
+    });
   }
   $("chat-input").disabled = !chat;
   log.scrollTop = log.scrollHeight;
@@ -1875,7 +1884,13 @@ async function sendChat(text) {
     const r = await askChat(msgs, { signal: chatCtl.signal });
     const reply = (r && r.text) || "";
     const target = chats.find(c => c.id === sendingTo);
-    if (target) { target.messages.push({ role: "assistant", content: reply }); target.updated = Date.now(); saveChats(); }
+    if (target) {
+      const msg = { role: "assistant", content: reply };
+      target.messages.push(msg);
+      freshReplies.add(msg);
+      target.updated = Date.now();
+      saveChats();
+    }
     if (activeChatId === sendingTo) renderChat();
   } catch (e) {
     if (e && e.code === "cancelled") return;
