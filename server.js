@@ -31,6 +31,7 @@ const FILES = {
   "/icon-192.png": ["icon-192.png", "image/png"],
   "/icon-512-square.png": ["icon-512-square.png", "image/png"],
   "/icon-dark-512.png": ["icon-dark-512.png", "image/png"],
+  "/icon-dark.svg": ["icon-dark.svg", "image/svg+xml"],
   "/manifest.webmanifest": ["manifest.webmanifest", "application/manifest+json"]
 };
 

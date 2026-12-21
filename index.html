@@ -476,6 +476,8 @@ function applySettings() {
   b.classList.remove("font-atkinson", "font-lexend");
   if (fontChoice === "atkinson" || fontChoice === "lexend") b.classList.add("font-" + fontChoice);
   b.classList.toggle("dark", isDark());
+  const icon = document.querySelector('link[rel="icon"]');
+  if (icon) icon.setAttribute("href", isDark() ? "icon-dark.svg" : "icon.svg");
   const tc = document.querySelector('meta[name="theme-color"]');
   if (tc) tc.setAttribute("content", isDark() ? "#15120d" : "#fffdf6");
   document.documentElement.style.colorScheme = isDark() ? "dark" : "light";
@@ -1004,26 +1006,7 @@ function verseOfDay() {
   return null;
 }
 
-function darkIconPrompt() {
-  if (!isDark() || store.get("scripture-dark-icon-dismissed", false)) return null;
-  const card = el("section", "glass card dark-icon-card");
-  card.append(el("p", "eyebrow", "Dark mode is on"));
-  card.append(el("p", "opt-note", "Want a matching icon on your Home Screen? Save the dark icon, delete the Scripture icon, then add this site to your Home Screen again and choose the saved image."));
-  const row = el("div", "opt-grid");
-  const get = el("a", "btn", "Get the dark icon");
-  get.href = "icon-dark-512.png";
-  get.download = "scripture-dark-icon.png";
-  const later = el("button", "opt", "Not now");
-  later.type = "button";
-  later.onclick = () => { store.set("scripture-dark-icon-dismissed", true); render(); };
-  row.append(get, later);
-  card.append(row);
-  return card;
-}
-
 function renderToday(main) {
-  const prompt = darkIconPrompt();
-  if (prompt) main.append(prompt);
   const days = new Set(store.get("lectio-days", []));
   const n = streak();
   const streakCard = el("section", "glass card streak-card");
