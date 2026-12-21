@@ -109,6 +109,14 @@ button, select, input { font: inherit; color: inherit; }
 .head-ctrl { display: flex; gap: 8px; flex-wrap: wrap; }
 .verses { display: grid; gap: 2px; max-width: 70ch; }
 .verse { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 8px; padding: 12px 14px; border-radius: 14px; transition: background .2s; }
+/* Wide screens: use the empty space. Verses widen, then flow into two columns on large monitors. */
+@media (min-width: 1000px) {
+  .verses { max-width: 92ch; }
+}
+@media (min-width: 1280px) {
+  .verses { display: block; max-width: none; columns: 2; column-gap: 40px; }
+  .verses .verse { break-inside: avoid; }
+}
 .verse:hover { background: var(--glass-hover); }
 .num { grid-column: 1; grid-row: 1; font: italic 500 14px/1 var(--serif); color: var(--muted); text-align: right; padding-top: 8px; font-variant-numeric: oldstyle-nums; }
 .text {
