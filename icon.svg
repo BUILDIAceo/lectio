@@ -2,20 +2,56 @@
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#fffdf6"/>
-      <stop offset="1" stop-color="#f3e2a8"/>
+      <stop offset="0.55" stop-color="#fbf0cc"/>
+      <stop offset="1" stop-color="#f1d98a"/>
     </linearGradient>
-    <linearGradient id="glass" x1="0" y1="0" x2="0.3" y2="1">
-      <stop offset="0" stop-color="#e8c24f" stop-opacity="0.92"/>
-      <stop offset="1" stop-color="#b8861c" stop-opacity="0.95"/>
+    <radialGradient id="blobA" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd65a" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#ffd65a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blobB" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#e09a1a" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#e09a1a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blobC" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#f6d56a"/>
+      <stop offset="0.5" stop-color="#d89f2a"/>
+      <stop offset="1" stop-color="#9c6a0c"/>
     </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.15"/>
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
     <filter id="depth" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#7a5200" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#6b4300" flood-opacity="0.3"/>
     </filter>
   </defs>
+
+  <!-- base -->
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <g filter="url(#depth)">
-    <path d="M256 96 V416 M160 202 H352" fill="none" stroke="url(#glass)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- liquid blobs, softly blurred -->
+  <g filter="url(#blur)">
+    <ellipse cx="140" cy="130" rx="150" ry="120" fill="url(#blobA)"/>
+    <ellipse cx="400" cy="400" rx="160" ry="130" fill="url(#blobB)"/>
+    <ellipse cx="380" cy="120" rx="110" ry="90" fill="url(#blobC)"/>
   </g>
-  <!-- thin glass highlight along the upper-left edge -->
-  <path d="M244 112 V196 M168 188 H236" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- glass cross -->
+  <g filter="url(#depth)">
+    <path d="M256 98 V414 M162 204 H350" fill="none" stroke="url(#glass)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- inner sheen running down the glass tube -->
+  <path d="M248 118 V196 M176 194 H240" fill="none" stroke="url(#sheen)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M250 262 V380" fill="none" stroke="#fff6d6" stroke-opacity="0.35" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- fine rim for a finished, official edge -->
+  <rect x="14" y="14" width="484" height="484" rx="100" fill="none" stroke="#c98f1a" stroke-opacity="0.22" stroke-width="3"/>
 </svg>
