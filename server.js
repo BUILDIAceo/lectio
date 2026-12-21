@@ -56,11 +56,11 @@ function allow(ip) {
   return h.n <= LIMIT_PER_HOUR;
 }
 
-async function ask(p, prompt) {
+async function ask(p, messages, maxTokens = 600) {
   const r = await fetch(p.url, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer " + p.key },
-    body: JSON.stringify({ model: p.model, max_tokens: 600, messages: [{ role: "user", content: prompt }] })
+    body: JSON.stringify({ model: p.model, max_tokens: maxTokens, messages })
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(p.name + " returned " + r.status);
@@ -69,6 +69,8 @@ async function ask(p, prompt) {
   return text;
 }
 
+const CHAT_SYSTEM = "You are a thoughtful, friendly Bible study companion. Answer the reader's questions about the Bible passage they are discussing. Be accurate, clear and humble about what the text does not say. Use short paragraphs, no bullet lists unless asked, and keep replies under 250 words.";
+
 async function overview(req, res) {
   if (!PROVIDERS.length) return json(res, 503, { code: "not_configured", message: "Overviews are not configured" });
   if (!allow(clientIp(req))) return json(res, 429, { code: "rate_limited", message: "Too many overviews this hour" });
@@ -76,19 +78,42 @@ async function overview(req, res) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 20000) return json(res, 413, { code: "invalid_request", message: "Request too large" });
+    if (raw.length > 60000) return json(res, 413, { code: "invalid_request", message: "Request too large" });
   }
-  let prompt = "";
-  try { prompt = String(JSON.parse(raw).prompt || ""); } catch {
+  let body = null;
+  try { body = JSON.parse(raw); } catch {
     return json(res, 400, { code: "invalid_request", message: "Body must be JSON" });
   }
-  if (!prompt.trim() || prompt.length > 4000) {
-    return json(res, 400, { code: "invalid_request", message: "Prompt missing or too long" });
+
+  // Either a single prompt (the overview), or a conversation: a list of user/assistant turns.
+  let messages = [];
+  let maxTokens = 600;
+  if (Array.isArray(body.messages)) {
+    const turns = body.messages.slice(-30);
+    if (!turns.length || turns[turns.length - 1].role !== "user") {
+      return json(res, 400, { code: "invalid_request", message: "Conversation must end with a question" });
+    }
+    for (const m of turns) {
+      const role = m && m.role;
+      const content = m && typeof m.content === "string" ? m.content.trim() : "";
+      if ((role !== "user" && role !== "assistant") || !content || content.length > 4000) {
+        return json(res, 400, { code: "invalid_request", message: "Message missing or too long" });
+      }
+      messages.push({ role, content });
+    }
+    messages.unshift({ role: "system", content: CHAT_SYSTEM });
+    maxTokens = 900;
+  } else {
+    const prompt = String(body.prompt || "");
+    if (!prompt.trim() || prompt.length > 4000) {
+      return json(res, 400, { code: "invalid_request", message: "Prompt missing or too long" });
+    }
+    messages = [{ role: "user", content: prompt }];
   }
 
   for (const p of PROVIDERS) {
     try {
-      return json(res, 200, { text: await ask(p, prompt) });
+      return json(res, 200, { text: await ask(p, messages, maxTokens) });
     } catch (e) {
       console.error("Overview failed:", e.message); // logged on the server only
     }

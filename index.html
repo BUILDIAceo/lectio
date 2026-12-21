@@ -154,6 +154,27 @@ button, select, input { font: inherit; color: inherit; }
 .pop { position: fixed; z-index: 40; width: min(360px, calc(100vw - 24px)); padding: 14px 16px 16px; left: 12px; top: 12px; }
 .pop-head { display: flex; justify-content: space-between; align-items: center; }
 .pop-head .eyebrow { margin: 0; }
+.ov-chat { margin-top: 12px; justify-self: start; }
+.chat { position: fixed; inset: 0; z-index: 60; background: var(--bg-art); overflow: auto; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.chat[hidden] { display: none !important; }
+.chat-top { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 18px; }
+.chat-title { margin: 0; font: italic 600 18px var(--serif); color: var(--gold); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-body { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
+.chat-side { padding: 12px; max-height: 30vh; overflow: auto; }
+.chat-main { display: flex; flex-direction: column; min-height: 60vh; padding: 14px; }
+.chat-log { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.msg { max-width: 86%; padding: 10px 14px; border-radius: 16px; font: 16px/1.55 var(--serif); white-space: pre-wrap; color: var(--ink); background: var(--glass-strong); border: 1px solid var(--glass-edge); }
+.msg.user { align-self: flex-end; background: var(--glass); }
+.msg.assistant { align-self: flex-start; }
+.msg .loading { font-family: var(--sans); }
+.chat-form { display: flex; gap: 10px; align-items: flex-end; padding-top: 10px; border-top: 1px solid var(--glass-edge); }
+.chat-input { flex: 1; resize: none; min-height: 44px; max-height: 160px; font: 16px/1.4 var(--sans); border-radius: 18px; padding: 10px 14px; }
+.chat-list-empty { color: var(--muted); font-size: 14px; margin: 0; }
+.chat-when { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+@media (min-width: 900px) {
+  .chat-body { grid-template-columns: 240px minmax(0, 1fr); }
+  .chat-side { max-height: none; overflow: auto; }
+}
 .pop-x { background: none; border: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
 .pop-ref { font: italic 600 17px var(--serif); margin: 6px 0 0; color: var(--gold); }
 .ov-body { font: 17px/1.6 var(--serif); margin: 8px 0 0; white-space: pre-wrap; max-height: 40vh; overflow: auto; color: var(--ink); }
@@ -469,7 +490,28 @@ body.dark .quiz-feedback.bad { color: #f87171; }
   </div>
   <p class="pop-ref" id="pop-ref"></p>
   <p class="ov-body" id="ov-body"></p>
+  <button class="btn ov-chat" id="ov-chat" type="button" hidden>Start a conversation</button>
 </div>
+
+<section id="chat" class="chat" hidden role="dialog" aria-label="Conversation">
+  <header class="chat-top glass">
+    <button class="btn chat-back" id="chat-back" type="button">← Back</button>
+    <p class="chat-title" id="chat-title"></p>
+  </header>
+  <div class="chat-body">
+    <aside class="glass chat-side">
+      <p class="eyebrow">Past chats</p>
+      <div class="book-list" id="chat-list"></div>
+    </aside>
+    <div class="glass chat-main">
+      <div class="chat-log" id="chat-log" aria-live="polite"></div>
+      <form class="chat-form" id="chat-form" autocomplete="off">
+        <textarea class="field chat-input" id="chat-input" rows="1" maxlength="4000" placeholder="Ask about this passage" aria-label="Your question"></textarea>
+        <button class="btn" type="submit">Send</button>
+      </form>
+    </div>
+  </div>
+</section>
 
 <script src="bible.js"></script>
 <script>
@@ -1056,6 +1098,16 @@ function verseOfDay() {
 }
 
 function renderToday(main) {
+  if (chats.length) {
+    const card = el("section", "glass card");
+    card.append(el("p", "eyebrow", "Conversations"), el("h2", null, chats.length + " saved " + (chats.length === 1 ? "chat" : "chats")));
+    const open = el("button", "btn", "Open chats");
+    open.type = "button";
+    open.style.justifySelf = "start";
+    open.onclick = () => openChat(chats[0].id);
+    card.append(open);
+    main.append(card);
+  }
   if (view.book && view.chapter && view.tab !== "bible") {
     const cont = el("section", "glass card continue-card");
     cont.append(el("p", "eyebrow", "Continue reading"), el("h2", null, view.book + " " + view.chapter));
@@ -1721,6 +1773,130 @@ function render() {
   $("count").textContent = hiCount + " highlight" + (hiCount === 1 ? "" : "s");
 }
 
+/* ---------- Conversations started from an overview ---------- */
+let chats = store.get("scripture-chats", []);
+let activeChatId = null;
+let chatCtl = null;
+const saveChats = () => store.set("scripture-chats", chats.slice(0, 30));
+
+// A new conversation starts from the overview: the passage is kept as hidden context.
+function newChat(ov) {
+  const chat = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    title: ov.ref,
+    updated: Date.now(),
+    messages: [
+      { role: "user", content: "The reader is looking at " + ov.ref + " (" + trName() + '): "' + ov.passage + '"', hidden: true },
+      { role: "assistant", content: ov.reply }
+    ]
+  };
+  chats = [chat, ...chats.filter(c => c.id !== chat.id)];
+  saveChats();
+  return chat;
+}
+
+// Same request as askAI, but with the whole conversation so far.
+function askChat(msgs, opts) {
+  if (askClaude) {
+    const transcript = msgs.map(m => (m.role === "user" ? "Reader: " : "Assistant: ") + m.content).join("\n\n");
+    return askClaude(transcript + "\n\nReply to the reader's last message.", opts);
+  }
+  return fetch("/api/overview", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ messages: msgs }),
+    signal: opts && opts.signal
+  }).then(async r => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw { code: data.code || "upstream_error", message: data.message || "" };
+    return { text: data.text };
+  }).catch(e => {
+    if (e && e.name === "AbortError") throw { code: "cancelled" };
+    throw e && e.code ? e : { code: "upstream_error" };
+  });
+}
+
+function openChat(id) {
+  activeChatId = id;
+  stopSpeech();
+  closePop();
+  $("chat").hidden = false;
+  renderChat();
+  $("chat-back").focus();
+}
+function closeChat() {
+  chatCtl?.abort();
+  chatCtl = null;
+  $("chat").hidden = true;
+  activeChatId = null;
+  render();
+}
+
+function renderChat() {
+  const chat = chats.find(c => c.id === activeChatId);
+  const list = $("chat-list");
+  list.replaceChildren();
+  chats.forEach(c => {
+    const btn = el("button", "book-btn");
+    btn.type = "button";
+    const turns = c.messages.filter(m => !m.hidden).length;
+    btn.append(document.createTextNode(c.title), el("span", "bc", turns + " msg"));
+    btn.setAttribute("aria-current", String(c.id === activeChatId));
+    btn.onclick = () => { chatCtl?.abort(); activeChatId = c.id; renderChat(); };
+    list.append(btn);
+  });
+  $("chat-title").textContent = chat ? chat.title : "Conversations";
+  const log = $("chat-log");
+  log.replaceChildren();
+  if (!chat) { log.append(el("p", "chat-list-empty", "No conversation open. Start one from an overview.")); }
+  else {
+    chat.messages.filter(m => !m.hidden).forEach(m => log.append(el("div", "msg " + m.role, m.content.replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, ""))));
+  }
+  $("chat-input").disabled = !chat;
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendChat(text) {
+  const chat = chats.find(c => c.id === activeChatId);
+  if (!chat || !text.trim()) return;
+  chat.messages.push({ role: "user", content: text.trim() });
+  chat.updated = Date.now();
+  saveChats();
+  renderChat();
+  const pendingEl = el("div", "msg assistant");
+  pendingEl.append(loadingEl());
+  $("chat-log").append(pendingEl);
+  $("chat-log").scrollTop = $("chat-log").scrollHeight;
+  chatCtl?.abort();
+  chatCtl = new AbortController();
+  const sendingTo = chat.id;
+  try {
+    const msgs = chat.messages.map(({ role, content }) => ({ role, content }));
+    const r = await askChat(msgs, { signal: chatCtl.signal });
+    const reply = (r && r.text) || "";
+    const target = chats.find(c => c.id === sendingTo);
+    if (target) { target.messages.push({ role: "assistant", content: reply }); target.updated = Date.now(); saveChats(); }
+    if (activeChatId === sendingTo) renderChat();
+  } catch (e) {
+    if (e && e.code === "cancelled") return;
+    pendingEl.replaceChildren(document.createTextNode((e && FRIENDLY[e.code]) || "That did not go through. Try again."));
+  }
+}
+
+$("chat-back").onclick = closeChat;
+$("chat-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = $("chat-input");
+  const text = input.value;
+  if (!text.trim()) return;
+  input.value = "";
+  sendChat(text);
+});
+$("chat-input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("chat-form").requestSubmit(); }
+});
+window.addEventListener("keydown", e => { if (e.key === "Escape" && !$("chat").hidden) closeChat(); });
+
 /* ---------- Overview card beside the tapped verse ---------- */
 // Shows the overview with its headings: "## " becomes a heading, "### " a subheading.
 // Shows an overview. With animate, each word fades in after the last, like a reply being typed.
@@ -1752,12 +1928,15 @@ function renderOverview(out, text, animate = false) {
   }
 }
 
+let lastOverview = null; // { ref, passage, reply } for the overview on screen
 function openOverview(b, c, n, text, anchorEl, isPassage) {
   const box = $("pop");
   const out = $("ov-body");
   clearTimeout(popTimer);
   overviewCtl?.abort();
   popAnchor = anchorEl;
+  lastOverview = null;
+  $("ov-chat").hidden = true;
   $("pop-ref").textContent = ref(b, c, n);
   out.replaceChildren(askClaude || onlineApp ? loadingEl() : document.createTextNode("Overviews are not available in this view."));
   box.hidden = false;
@@ -1774,8 +1953,10 @@ function openOverview(b, c, n, text, anchorEl, isPassage) {
     signal: overviewCtl.signal,
     modelTier: "quick",
     onText: ({ text: t }) => { renderOverview(out, t, !askClaude); placePop(); }
-  }).then(() => {
+  }).then(r => {
     placePop();
+    lastOverview = { ref: ref(b, c, n), passage: text, reply: (r && r.text) || out.textContent };
+    $("ov-chat").hidden = !(askClaude || onlineApp);
     scheduleClose(15000);
   }).catch(e => {
     if (e && e.code === "cancelled") return;
@@ -1807,6 +1988,12 @@ function scheduleClose(ms) {
   popTimer = setTimeout(closePop, ms);
 }
 $("pop-x").onclick = closePop;
+$("ov-chat").onclick = () => {
+  if (!lastOverview) return;
+  const chat = newChat(lastOverview);
+  closePop();
+  openChat(chat.id);
+};
 document.addEventListener("pointerdown", e => {
   const pop = $("pop");
   if (pop.hidden || pop.contains(e.target)) return;
