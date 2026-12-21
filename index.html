@@ -663,12 +663,19 @@ function streak() {
 }
 function toggleRead(b, c) {
   const k = chKey(b, c);
-  if (progress[k]) delete progress[k];
-  else {
+  const log = store.get("lectio-log", {});
+  const today = todayStr();
+  const list = log[today] || [];
+  if (progress[k]) {
+    delete progress[k];
+    log[today] = list.filter(x => x !== k);
+  } else {
     progress[k] = true;
+    if (!list.includes(k)) log[today] = [...list, k];
     const days = store.get("lectio-days", []);
-    if (!days.includes(dayKey(new Date()))) store.set("lectio-days", [...days, dayKey(new Date())]);
+    if (!days.includes(today)) store.set("lectio-days", [...days, today]);
   }
+  store.set("lectio-log", log);
   store.set("scripture-progress", progress);
   render();
 }
@@ -850,9 +857,30 @@ function placePill(wrap, target) {
 }
 // Reading lock (optional, in Settings): while it is on and no chapter is marked read today, the whole app
 // is locked. The only open page is the current chapter, and the app opens once it is marked read.
+// Goal: how many chapters, or whole books, must be read today before the app opens.
+// Then the user prays (Pray tab) before the app unlocks.
 const gateOn = () => !!store.get("lectio-gate", false);
-const readToday = () => (store.get("lectio-days", []) || []).includes(dayKey(new Date()));
-const gateLocked = () => gateOn() && !readToday();
+const goal = () => {
+  const g = store.get("lectio-goal", { unit: "chapters", n: 1 }) || {};
+  return { unit: g.unit === "books" ? "books" : "chapters", n: Math.min(10, Math.max(1, Number(g.n) || 1)) };
+};
+const todayStr = () => dayKey(new Date());
+const todayRead = () => (store.get("lectio-log", {})[todayStr()]) || [];
+const booksDone = list => ORDER.filter(b => CHAPTERS[b] && CHAPTERS[b].every((_, i) => list.includes(chKey(b, i + 1)))).length;
+const readMet = () => {
+  const g = goal();
+  const list = todayRead();
+  return g.unit === "books" ? booksDone(list) >= g.n : list.length >= g.n;
+};
+const prayedToday = () => store.get("lectio-prayed", "") === todayStr();
+const unlocked = () => !gateOn() || (readMet() && prayedToday());
+const gateLocked = () => gateOn() && !unlocked();
+function goalText() {
+  const g = goal();
+  const have = g.unit === "books" ? booksDone(todayRead()) : todayRead().length;
+  const what = g.unit === "books" ? (g.n === 1 ? "book" : "books") : (g.n === 1 ? "chapter" : "chapters");
+  return have + " of " + g.n + " " + what + " read today";
+}
 function renderTabs() {
   segmented($("tabs"), TABS, view.tab, key => setView({ tab: key }));
   document.querySelectorAll("#tabs .tab").forEach(b => {
@@ -1032,7 +1060,7 @@ function renderBible(main, locked = false) {
   if (locked) {
     const banner = el("section", "glass card lock-card");
     banner.append(el("p", "eyebrow", "Locked"), el("h2", null, "Finish this chapter to unlock"),
-      el("p", "opt-note", "The reading lock is on. Read " + view.book + " " + view.chapter + " and mark it as read to open the app."));
+      el("p", "opt-note", "The reading lock is on: " + goalText() + ". Read in the Bible and mark chapters as read, then pray to open the app."));
     main.append(banner);
   }
   const head = el("div", "reader-head");
@@ -1060,7 +1088,6 @@ function renderBible(main, locked = false) {
   });
   bookSel.value = view.book;
   bookSel.onchange = () => setView({ book: bookSel.value, chapter: 1 });
-  bookSel.disabled = locked;
 
   const readBtn = el("button", "btn read-btn", isRead(view.book, view.chapter) ? "✓ Read" : "Mark as read");
   readBtn.type = "button";
@@ -1076,7 +1103,6 @@ function renderBible(main, locked = false) {
   }
   sel.value = String(view.chapter);
   sel.onchange = () => setView({ chapter: Number(sel.value) });
-  sel.disabled = locked;
   if (canSpeak()) {
     const listen = el("button", "btn listen-btn" + (speaking ? " live" : ""), speaking ? "Stop" : "Listen");
     listen.type = "button";
@@ -1117,11 +1143,11 @@ function renderBible(main, locked = false) {
   const nav = el("div", "nav");
   const pb = el("button", "btn", prev ? "← " + prev.book + " " + prev.ch : "Start");
   pb.type = "button";
-  pb.disabled = !prev || locked;
+  pb.disabled = !prev;
   pb.onclick = () => jumpTo(prev.book, prev.ch);
   const nb = el("button", "btn", next ? next.book + " " + next.ch + " →" : "End");
   nb.type = "button";
-  nb.disabled = !next || locked;
+  nb.disabled = !next;
   nb.onclick = () => jumpTo(next.book, next.ch);
   nav.append(pb, nb);
   main.append(nav);
@@ -1684,8 +1710,19 @@ function remindCard() {
   return card;
 }
 
-function renderPray(main) {
+function renderPray(main, locked = false) {
   main.append(el("h2", "section", "Pray"));
+  if (locked) {
+    const card = el("section", "glass card lock-card");
+    card.append(el("p", "eyebrow", "Locked"), el("h2", null, "Pray to unlock"),
+      el("p", "opt-note", "Your reading for today is done. Read a prayer below, then tap the button to open the app."));
+    const done = el("button", "btn", "I have prayed");
+    done.type = "button";
+    done.style.justifySelf = "start";
+    done.onclick = () => { store.set("lectio-prayed", todayStr()); render(); };
+    card.append(done);
+    main.append(card);
+  }
   main.append(el("p", "empty", "Choose a prayer, then read it slowly."));
   PRAYERS.forEach(p => {
     const card = el("section", "glass card");
@@ -1731,7 +1768,16 @@ function renderSettings(main) {
     [["off", "Off"], ["on", "On: finish a chapter to unlock the app"]],
     gateOn() ? "on" : "off",
     key => { store.set("lectio-gate", key === "on"); render(); }));
-  main.append(el("p", "opt-note", "When on, the whole app stays locked until you mark a chapter as read that day. Only the current chapter is open until then."));
+  const g = goal();
+  main.append(optGroup("Unlock by",
+    [["chapters", "Chapters read today"], ["books", "Whole books finished today"]],
+    g.unit,
+    key => { store.set("lectio-goal", { unit: key, n: g.n }); render(); }));
+  main.append(optGroup("How many",
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => [String(n), String(n)]),
+    String(g.n),
+    key => { store.set("lectio-goal", { unit: g.unit, n: Number(key) }); render(); }));
+  main.append(el("p", "opt-note", "When on, the other tabs stay locked until you reach the goal above and pray. The Bible stays open for reading until then. Today: " + goalText() + "."));
   main.append(optGroup("Bible version",
     Object.keys(TRANSLATIONS).map(k => [k, TRANSLATIONS[k].label]),
     trKey,
@@ -1808,7 +1854,12 @@ function renderMarks(main) {
 }
 
 function render() {
-  if (gateLocked() && view.tab !== "bible") { view.tab = "bible"; saveView(); }
+  // While locked, the app stays on the reading goal, or on Pray once the reading is done.
+  if (gateLocked()) {
+    const want = readMet() ? "pray" : "bible";
+    if (view.tab !== want) { view.tab = want; saveView(); }
+  }
+  store.set("lectio-unlocked", unlocked() ? todayStr() : null); // read by the Chrome extension
   renderTabs();
   renderSubTabs();
   renderBookTabs();
@@ -1823,7 +1874,7 @@ function render() {
   else if (view.tab === "today") renderToday(main);
   else if (view.tab === "search") renderSearch(main);
   else if (view.tab === "quiz") renderQuiz(main);
-  else if (view.tab === "pray") renderPray(main);
+  else if (view.tab === "pray") renderPray(main, gateLocked());
   else if (view.tab === "settings") renderSettings(main);
   else renderMarks(main);
   if (switched) Array.from(main.children).forEach((c, i) => c.style.setProperty("--i", String(i)));
