@@ -1,4 +1,4 @@
-// Lectio server: serves the reader and /api/overview, which asks a model provider on the
+// Scripture server: serves the reader and /api/overview, which asks a model provider on the
 // server side so API keys never reach the browser. No dependencies.
 const http = require("http");
 const fs = require("fs");
@@ -112,4 +112,4 @@ const server = http.createServer((req, res) => {
   send(res, 404, "Not found", { "content-type": "text/plain" });
 });
 
-server.listen(PORT, () => console.log("Lectio listening on port " + PORT));
+server.listen(PORT, () => console.log("Scripture listening on port " + PORT));
