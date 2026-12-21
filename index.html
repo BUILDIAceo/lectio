@@ -505,6 +505,7 @@ let fontChoice = store.get("scripture-font", "standard");
 let themeChoice = store.get("scripture-theme", "system");
 if (!["system", "light", "dark"].includes(themeChoice)) themeChoice = "system";
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 function isDark() { return themeChoice === "dark" || (themeChoice === "system" && !!(darkQuery && darkQuery.matches)); }
 let cvdChoice = store.get("scripture-cvd", "standard");
@@ -1128,15 +1129,18 @@ function renderSearch(main) {
   input.setAttribute("aria-label", "Search the Bible");
   input.value = searchTerm;
   const results = el("div", "results");
+  let typing = null;
   input.addEventListener("input", () => {
     searchTerm = input.value.trim();
-    drawResults(results);
+    clearTimeout(typing);
+    typing = setTimeout(() => drawResults(results), 120);
   });
   main.append(input, results);
   drawResults(results);
   if (!searchTerm) input.focus({ preventScroll: true });
 }
 
+let SEARCH_INDEX = null; // every verse with its lowercase text, built once
 function drawResults(box) {
   box.replaceChildren();
   const q = searchTerm.toLowerCase();
@@ -1144,10 +1148,14 @@ function drawResults(box) {
     box.append(el("p", "empty", "Search across all 66 books."));
     return;
   }
+  if (!SEARCH_INDEX) {
+    SEARCH_INDEX = [];
+    ORDER.forEach(b => CHAPTERS[b].forEach((vs, ci) => vs.forEach((t, vi) => {
+      SEARCH_INDEX.push({ b, c: ci + 1, n: vi + 1, t, l: t.toLowerCase() });
+    })));
+  }
   const hits = [];
-  ORDER.forEach(b => CHAPTERS[b].forEach((vs, ci) => vs.forEach((t, vi) => {
-    if (t.toLowerCase().includes(q)) hits.push({ b, c: ci + 1, n: vi + 1, t });
-  })));
+  for (const v of SEARCH_INDEX) if (v.l.includes(q)) hits.push(v);
   box.append(el("p", "eyebrow", hits.length ? hits.length + " result" + (hits.length === 1 ? "" : "s") : "No matches"));
   hits.slice(0, 200).forEach(h => {
     const row = el("article", "result");
