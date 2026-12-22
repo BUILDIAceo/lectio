@@ -27,6 +27,14 @@
   td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--edge); font-size: 15px; }
   th { color: var(--muted); font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
   .hidden { display: none !important; }
+  .charts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 160px; margin-top: 12px; }
+  .bars div { flex: 1; min-width: 4px; background: linear-gradient(#f3c75a, #b07a1f); border-radius: 6px 6px 2px 2px; position: relative; }
+  .bars div:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #3b2600; color: #fffdf6; font-size: 12px; padding: 4px 8px; border-radius: 8px; white-space: nowrap; margin-bottom: 4px; }
+  .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .hbar { display: grid; grid-template-columns: 110px 1fr 60px; gap: 10px; align-items: center; margin: 8px 0; font-size: 14px; }
+  .hbar .track { background: rgba(176,122,31,.14); border-radius: 999px; height: 12px; overflow: hidden; }
+  .hbar .fill { height: 100%; background: linear-gradient(90deg, #b07a1f, #f3c75a); border-radius: 999px; }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) { --ink: #f1e6cf; --muted: #c9a964; --card: rgba(40,30,15,.6); --edge: rgba(233,178,74,.25); }
     body:not([data-theme="light"]) { background: radial-gradient(900px 600px at 80% 0%, #3a2a0e, transparent 70%), linear-gradient(160deg, #15120d, #0d0b08); }
@@ -46,6 +54,7 @@
       <input id="email" type="email" placeholder="Email" autocomplete="email">
       <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
       <button id="signin" type="button">Sign in</button>
+      <button class="ghost" id="signup" type="button">Create account</button>
     </div>
     <p class="note err" id="loginErr"></p>
   </section>
@@ -58,9 +67,10 @@
     </div>
     <p class="note err" id="dashErr"></p>
     <div class="grid" id="cards"></div>
-    <div class="card">
-      <div class="lab" style="margin-top:0">Stored data by kind</div>
-      <table><thead><tr><th>Kind</th><th>Rows</th></tr></thead><tbody id="kinds"></tbody></table>
+    <div class="charts">
+      <div class="card"><div class="lab" style="margin-top:0">Sign-ups, last 30 days</div><div id="chartSignups"></div></div>
+      <div class="card"><div class="lab" style="margin-top:0">Saved changes, last 14 days</div><div id="chartChanges"></div></div>
+      <div class="card"><div class="lab" style="margin-top:0">Stored data by kind</div><div id="chartKinds"></div></div>
     </div>
   </section>
 </main>
@@ -98,14 +108,9 @@ async function load() {
     d.querySelector('.lab').textContent = label;
     return d;
   }));
-  const kinds = data.rows_by_kind || {};
-  $('kinds').replaceChildren(...(Object.keys(kinds).length ? Object.entries(kinds) : [['none yet', 0]]).map(([k, n]) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = '<td></td><td></td>';
-    tr.children[0].textContent = k;
-    tr.children[1].textContent = Number(n).toLocaleString();
-    return tr;
-  }));
+  barChart('chartSignups', data.signups_by_day, 30);
+  barChart('chartChanges', data.changes_by_day, 14);
+  kindChart('chartKinds', data.rows_by_kind);
   $('updated').textContent = 'Updated ' + new Date().toLocaleString();
 }
 
@@ -122,6 +127,53 @@ $('signin').onclick = async () => {
   $('pass').value = '';
   show();
 };
+$('signup').onclick = async () => {
+  $('loginErr').textContent = '';
+  const email = $('email').value.trim(), password = $('pass').value;
+  if (password.length < 6) { $('loginErr').textContent = 'Use a password of 6+ characters.'; return; }
+  const { data, error } = await client.auth.signUp({ email, password });
+  if (error) { $('loginErr').textContent = error.message; return; }
+  if (data.session) { $('pass').value = ''; show(); }
+  else $('loginErr').textContent = 'Check your email to confirm, then sign in. Then tell the owner to make this account an admin.';
+};
+
+// Bar chart from [{day, count}], filling in days with no activity
+function barChart(id, rows, days) {
+  const map = new Map((rows || []).map(r => [r.day, Number(r.count)]));
+  const series = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    series.push({ day: d, count: map.get(d) || 0 });
+  }
+  const max = Math.max(1, ...series.map(s => s.count));
+  const bars = document.createElement('div'); bars.className = 'bars';
+  series.forEach(s => {
+    const b = document.createElement('div');
+    b.style.height = Math.max(3, (s.count / max) * 100) + '%';
+    b.dataset.tip = s.day.slice(5) + ': ' + s.count;
+    bars.append(b);
+  });
+  const axis = document.createElement('div'); axis.className = 'axis';
+  axis.innerHTML = '<span></span><span></span>';
+  axis.children[0].textContent = series[0].day.slice(5);
+  axis.children[1].textContent = series[series.length - 1].day.slice(5) + ' (today)';
+  $(id).replaceChildren(bars, axis);
+}
+
+function kindChart(id, kinds) {
+  const entries = Object.entries(kinds || {}).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ...entries.map(e => Number(e[1])));
+  if (!entries.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'No saved data yet.'; $(id).replaceChildren(p); return; }
+  $(id).replaceChildren(...entries.map(([k, n]) => {
+    const row = document.createElement('div'); row.className = 'hbar';
+    row.innerHTML = '<span></span><div class="track"><div class="fill"></div></div><span></span>';
+    row.children[0].textContent = k;
+    row.querySelector('.fill').style.width = (Number(n) / max * 100) + '%';
+    row.children[2].textContent = Number(n).toLocaleString();
+    return row;
+  }));
+}
+
 $('refresh').onclick = load;
 $('out').onclick = async () => { await client.auth.signOut(); show(); };
 show();
