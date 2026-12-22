@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scripture admin</title>
+<style>
+  :root { --ink: #3b2600; --muted: #8a6a2e; --gold: #b07a1f; --card: rgba(255,255,255,.7); --edge: rgba(176,122,31,.22); --bad: #b3261e; }
+  :root:not([data-theme="light"]) { }
+  body { margin: 0; min-height: 100vh; font: 16px/1.5 Georgia, "Times New Roman", serif; color: var(--ink);
+    background: radial-gradient(900px 600px at 80% 0%, #fff3cf, transparent 70%), linear-gradient(160deg, #fffdf6, #fbf1d8); }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { margin: 0 0 4px; font-size: 34px; font-style: italic; font-weight: 600; color: #5a3a00; }
+  .sub { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--edge); border-radius: 20px; padding: 18px 20px; backdrop-filter: blur(10px); box-shadow: 0 20px 40px -24px rgba(120,80,20,.35); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-bottom: 18px; }
+  .num { font-size: 40px; font-weight: 600; color: #5a3a00; line-height: 1.1; }
+  .lab { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  input { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: #fffdf6; color: var(--ink); min-width: 220px; }
+  button { font: inherit; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--gold); background: var(--gold); color: #fffdf6; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--gold); }
+  button:disabled { opacity: .55; cursor: default; }
+  .note { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+  .err { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--edge); font-size: 15px; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .hidden { display: none !important; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --ink: #f1e6cf; --muted: #c9a964; --card: rgba(40,30,15,.6); --edge: rgba(233,178,74,.25); }
+    body:not([data-theme="light"]) { background: radial-gradient(900px 600px at 80% 0%, #3a2a0e, transparent 70%), linear-gradient(160deg, #15120d, #0d0b08); }
+    h1 { color: #f3d28a; } .num { color: #f3d28a; }
+    input { background: #1f190e; color: #f1e6cf; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Scripture admin</h1>
+  <p class="sub">App numbers only. No emails, notes, highlights or chats are shown here.</p>
+
+  <section class="card" id="login">
+    <p class="note" style="margin-top:0">Sign in with your admin account.</p>
+    <div class="row">
+      <input id="email" type="email" placeholder="Email" autocomplete="email">
+      <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+      <button id="signin" type="button">Sign in</button>
+    </div>
+    <p class="note err" id="loginErr"></p>
+  </section>
+
+  <section id="dash" class="hidden">
+    <div class="row" style="margin:0 0 18px">
+      <span class="note" id="updated"></span>
+      <button class="ghost" id="refresh" type="button">Refresh</button>
+      <button class="ghost" id="out" type="button">Sign out</button>
+    </div>
+    <p class="note err" id="dashErr"></p>
+    <div class="grid" id="cards"></div>
+    <div class="card">
+      <div class="lab" style="margin-top:0">Stored data by kind</div>
+      <table><thead><tr><th>Kind</th><th>Rows</th></tr></thead><tbody id="kinds"></tbody></table>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL = "https://iwpxwrwrsxiehhqyzpdv.supabase.co";
+const SB_KEY = "sb_publishable_oAt9h0Gx6qOGQFs_N9fLAA_E15TVUUu";
+const client = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const $ = id => document.getElementById(id);
+
+const CARDS = [
+  ['accounts', 'Accounts'],
+  ['active_7d', 'Active last 7 days'],
+  ['active_30d', 'Active last 30 days'],
+  ['signups_7d', 'New this week'],
+  ['accounts_with_data', 'Accounts with saved data'],
+  ['stored_rows', 'Saved items'],
+  ['rows_updated_24h', 'Changed in 24 hours'],
+];
+
+async function load() {
+  $('dashErr').textContent = '';
+  const { data, error } = await client.rpc('admin_stats');
+  if (error) {
+    $('dashErr').textContent = error.message.includes('not an admin')
+      ? 'This account is not an admin.'
+      : 'Could not load stats: ' + error.message;
+    return;
+  }
+  $('cards').replaceChildren(...CARDS.map(([k, label]) => {
+    const d = document.createElement('div'); d.className = 'card';
+    d.innerHTML = `<div class="num"></div><div class="lab"></div>`;
+    d.querySelector('.num').textContent = Number(data[k] ?? 0).toLocaleString();
+    d.querySelector('.lab').textContent = label;
+    return d;
+  }));
+  const kinds = data.rows_by_kind || {};
+  $('kinds').replaceChildren(...(Object.keys(kinds).length ? Object.entries(kinds) : [['none yet', 0]]).map(([k, n]) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td></td><td></td>';
+    tr.children[0].textContent = k;
+    tr.children[1].textContent = Number(n).toLocaleString();
+    return tr;
+  }));
+  $('updated').textContent = 'Updated ' + new Date().toLocaleString();
+}
+
+async function show() {
+  const { data } = await client.auth.getSession();
+  if (data.session) { $('login').classList.add('hidden'); $('dash').classList.remove('hidden'); await load(); }
+  else { $('login').classList.remove('hidden'); $('dash').classList.add('hidden'); }
+}
+
+$('signin').onclick = async () => {
+  $('loginErr').textContent = '';
+  const { error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
+  if (error) { $('loginErr').textContent = error.message; return; }
+  $('pass').value = '';
+  show();
+};
+$('refresh').onclick = load;
+$('out').onclick = async () => { await client.auth.signOut(); show(); };
+show();
+</script>
+</body>
+</html>
