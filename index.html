@@ -626,6 +626,12 @@ if (Object.keys(localStorage).some(k => k.startsWith("sb-"))) {
     if (data && data.session) { cloudUser = data.session.user; return cloudPullAll().then(() => render()); }
   }).catch(() => {});
 }
+// Emergency unlock: open the app with ?unlock on the end to turn the reading lock off.
+// Only the two lock settings are cleared; progress, highlights and everything else stay.
+if (new URLSearchParams(location.search).has("unlock")) {
+  try { localStorage.removeItem("lectio-gate"); localStorage.removeItem("lectio-goal"); localStorage.removeItem("lectio-prayed"); } catch {}
+  history.replaceState(null, "", location.pathname);
+}
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
