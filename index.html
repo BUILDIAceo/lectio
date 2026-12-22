@@ -524,6 +524,15 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .comm-text { display: grid; gap: 12px; font: 16px/1.62 var(--serif); color: var(--ink); max-height: 320px; overflow-y: auto; padding: 4px 10px 4px 2px; overscroll-behavior: contain; }
 .comm-verse { margin: 0; white-space: pre-line; }
 .comm-head-t { font: italic 600 17px var(--serif); color: var(--gold); margin: 6px 0 0; }
+/* Safety */
+.comm-report { opacity: .5; padding: 4px 6px; }
+.comm-report:hover, .comm-report:focus-visible { opacity: 1; }
+.profile-block { position: absolute; top: 14px; right: 14px; z-index: 3; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--ink); background: rgba(255,253,246,.92); border: 1px solid rgba(154,100,24,.25); box-shadow: 0 8px 20px -12px rgba(0,0,0,.35); }
+.profile-block:disabled { opacity: .5; cursor: default; }
+.safety-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(20,14,6,.45); backdrop-filter: blur(4px); }
+.safety-card { width: min(440px, 100%); gap: 10px; }
+.safety-card .eyebrow { margin: 0; }
+.safety-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; }
 /* Profile pages */
 .av-link { cursor: pointer; transition: transform .2s; }
 .av-link:hover, .av-link:focus-visible { transform: scale(1.06); outline: none; }
@@ -2269,6 +2278,111 @@ function remindCard() {
   return card;
 }
 
+// ---------- Safety: reports, blocks and privacy ----------
+var blockedIds = new Set();
+async function loadBlocked(client) {
+  try {
+    const { data } = await client.from("blocks").select("blocked_id").eq("blocker_id", cloudUser.id);
+    blockedIds = new Set((data || []).map(r => r.blocked_id));
+  } catch (e) { /* keep the last list */ }
+}
+const REPORT_REASONS = ["Spam", "Harassment or bullying", "Hate or contempt", "Sexual content", "Violence or threats", "False information", "Something else"];
+function reportBtn(postId) {
+  const b = iconBtn("flag", "", "comm-report");
+  b.setAttribute("aria-label", "Report"); b.title = "Report";
+  b.onclick = () => openReport(postId);
+  return b;
+}
+function openReport(postId) {
+  const overlay = el("div", "safety-overlay");
+  const card = el("section", "glass card safety-card");
+  const reason = el("select", "field"); REPORT_REASONS.forEach(r => reason.append(new Option(r, r)));
+  reason.setAttribute("aria-label", "Reason");
+  const note = el("textarea", "field comm-input"); note.rows = 3; note.maxLength = 300;
+  note.setAttribute("aria-label", "Details (optional)");
+  const msg = el("p", "opt-note", "");
+  const send = el("button", "btn", "Send report"); send.type = "button";
+  const close = el("button", "btn ghost", "Close"); close.type = "button";
+  close.onclick = () => overlay.remove();
+  send.onclick = async () => {
+    send.disabled = true; msg.textContent = "Sending…";
+    try {
+      const client = await cloudLoad();
+      const { error } = await client.from("reports").insert({ reporter_id: cloudUser.id, post_id: String(postId), reason: reason.value, note: note.value.trim() || null });
+      if (error) throw error;
+      card.replaceChildren(el("p", "eyebrow", "Thank you"), el("h2", null, "Report sent"),
+        el("p", "opt-note", "We review reports. You can also block the person from their profile."), close);
+    } catch (e) { msg.textContent = "Could not send: " + (e.message || ""); send.disabled = false; }
+  };
+  card.append(el("p", "eyebrow", "Report this post"), el("span", "uname-label", "Why are you reporting it?"), reason,
+    el("span", "uname-label", "Details (optional)"), note, msg, (() => { const r = el("div", "acct-row"); r.append(send, close); return r; })());
+  overlay.append(card);
+  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
+  document.body.append(overlay);
+}
+function blockBtn(uid) {
+  const blocked = blockedIds.has(uid);
+  const b = iconBtn("block", "", "profile-block");
+  b.setAttribute("aria-label", blocked ? "Unblock" : "Block"); b.title = blocked ? "Unblock this person" : "Block this person";
+  b.onclick = async () => {
+    if (!blocked && !confirm("Block this person? Their posts and replies will be hidden from you.")) return;
+    b.disabled = true;
+    try {
+      const client = await cloudLoad();
+      if (blocked) await client.from("blocks").delete().eq("blocker_id", cloudUser.id).eq("blocked_id", uid);
+      else { const { error } = await client.from("blocks").insert({ blocker_id: cloudUser.id, blocked_id: uid }); if (error) throw error; }
+      await loadBlocked(client);
+      render();
+    } catch (e) { b.disabled = false; alert("Could not update: " + (e.message || "")); }
+  };
+  return b;
+}
+// Settings: guidelines, privacy, and the people you have blocked.
+function safetyFolder(msg) {
+  const folder = el("details", "folder profile-folder-edit");
+  const box = el("div", "profile-edit");
+  box.append(el("p", "opt-note", "Be kind and honest. Posts that harass, threaten, spread hate or share sexual content are removed when reported. Use the flag on any post to report it, and block someone to hide their posts from you."));
+  const privSel = el("select", "field"); privSel.setAttribute("aria-label", "Show my details");
+  privSel.append(new Option("Yes, show my description and faith", "on"), new Option("No, keep them private", "off"));
+  const blkList = el("div", "comm-text");
+  box.append(el("span", "uname-label", "Privacy"), privSel, el("span", "uname-label", "Blocked people"), blkList);
+  (async () => {
+    try {
+      const client = await cloudLoad();
+      const { data } = await client.from("profiles").select("show_details").eq("user_id", cloudUser.id).maybeSingle();
+      privSel.value = data && data.show_details === false ? "off" : "on";
+      await loadBlocked(client);
+      const ids = [...blockedIds];
+      if (ids.length) await loadAvatars(ids);
+      if (!ids.length) blkList.append(el("p", "opt-note", "You have not blocked anyone."));
+      ids.forEach(id => {
+        const row = el("div", "safety-row");
+        row.append(el("span", "comm-name", displayName(id)));
+        const un = el("button", "btn ghost", "Unblock"); un.type = "button";
+        un.onclick = async () => {
+          un.disabled = true;
+          const { error } = await client.from("blocks").delete().eq("blocker_id", cloudUser.id).eq("blocked_id", id);
+          if (error) { un.disabled = false; msg.textContent = "Could not unblock: " + error.message; return; }
+          await loadBlocked(client); row.remove(); render();
+        };
+        row.append(un);
+        blkList.append(row);
+      });
+    } catch (e) { blkList.append(el("p", "opt-note err", "Could not load safety settings. Run supabase/moderation.sql once.")); }
+  })();
+  privSel.onchange = async () => {
+    msg.textContent = "Saving…";
+    try {
+      const client = await cloudLoad();
+      const { error } = await client.from("profiles").upsert({ user_id: cloudUser.id, show_details: privSel.value === "on", updated_at: new Date().toISOString() });
+      if (error) throw error;
+      msg.textContent = "Privacy saved.";
+    } catch (e) { msg.textContent = "Could not save privacy: " + (e.message || ""); }
+  };
+  folder.append(el("summary", null, "Community safety and privacy"), box);
+  return folder;
+}
+
 // ---------- Profile pages: opened only from a picture on a post ----------
 let communityProfile = null;
 function openProfile(uid) { communityProfile = uid; render(); }
@@ -2319,7 +2433,7 @@ async function renderProfile(main, uid) {
   try {
     const client = await cloudLoad();
     const [p, posts] = await Promise.all([
-      client.from("profiles").select("user_id,username,avatar_url,bio,faith,banner").eq("user_id", uid).maybeSingle(),
+      client.from("profiles").select("user_id,username,avatar_url,bio,faith,banner,show_details").eq("user_id", uid).maybeSingle(),
       client.from("posts").select("id,body,created_at").eq("user_id", uid).is("parent_id", null).order("created_at", { ascending: false }).limit(30)
     ]);
     if (p.error) throw p.error;
@@ -2333,13 +2447,15 @@ async function renderProfile(main, uid) {
     hero.style.background = bannerStyle(prof.banner);
     const av = avatarEl(uid, 104); av.classList.add("profile-av");
     hero.append(av);
+    if (uid !== cloudUser.id) hero.append(blockBtn(uid));
 
+    const hidden = prof.show_details === false && uid !== cloudUser.id;
     const body = el("div", "profile-body");
     body.append(el("h2", null, displayName(uid)));
-    if (prof.faith && prof.faith !== "Not specified") body.append(el("span", "faith-chip", prof.faith));
+    if (!hidden && prof.faith && prof.faith !== "Not specified") body.append(el("span", "faith-chip", prof.faith));
     const stats = el("div", "profile-stats");
     stats.append(stat(rows.length, rows.length === 1 ? "post" : "posts"));
-    body.append(stats, el("p", "profile-bio", prof.bio || "No description yet."));
+    body.append(stats, el("p", "profile-bio", hidden ? "This person keeps their details private." : (prof.bio || "No description yet.")));
 
     const feed = el("div", "profile-feed");
     feed.append(el("p", "profile-feed-title", "Recent posts"));
@@ -2439,7 +2555,9 @@ const ICON_PATHS = {
   reply: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   send: "M12 19V5M6 11l6-6 6 6",
-  back: "M15 5l-7 7 7 7"
+  back: "M15 5l-7 7 7 7",
+  flag: "M6 21V4h11l-2 4 2 4H6",
+  block: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM5.6 5.6l12.8 12.8"
 };
 function icon(name, size = 16) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -2547,6 +2665,7 @@ function renderCommunity(main) {
     const name = el("span", "comm-name", displayName(r.user_id));
     top.append(name, el("span", "comm-time", timeAgo(r.created_at)));
     if (r.user_id === me) top.append(delBtn(r.id));
+    else top.append(reportBtn(r.id));
     body.append(top, el("p", "comm-body", r.body));
     const av = avatarEl(r.user_id, size);
     av.classList.add("av-link");
@@ -2588,6 +2707,7 @@ function renderCommunity(main) {
   const loadPosts = async () => {
     try {
       client = client || await cloudLoad();
+      await loadBlocked(client);
       const { data: top, error } = await client.from("posts").select("id,user_id,body,created_at").is("parent_id", null).order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
       const ids = (top || []).map(r => r.id);
@@ -2600,7 +2720,7 @@ function renderCommunity(main) {
       await loadAvatars([me, ...(top || []).map(r => r.user_id), ...replies.map(r => r.user_id)]);
       const mine = row.querySelector(".avatar");
       if (mine) mine.replaceWith(avatarEl(me, 40));
-      feed.replaceChildren(...(top || []).map(p => postEl(p, replies.filter(x => x.parent_id === p.id))));
+      feed.replaceChildren(...(top || []).filter(p => !blockedIds.has(p.user_id)).map(p => postEl(p, replies.filter(x => x.parent_id === p.id && !blockedIds.has(x.user_id)))));
       feed.hidden = !feed.children.length;
     } catch (e) {
       feed.hidden = false;
@@ -2777,7 +2897,7 @@ function renderSettings(main) {
     };
     ui.addEventListener("keydown", e => { if (e.key === "Enter") usave.click(); });
     uname.append(el("span", "comm-name uname-label", "Username"), ui, usave);
-    acctBox.append(pic, uname, profileEditor(msg), row);
+    acctBox.append(pic, uname, profileEditor(msg), safetyFolder(msg), row);
     if (isAdmin) {
       const ar = el("div", "acct-row");
       const a = el("a", "btn ghost", "Open admin dashboard");
