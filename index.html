@@ -897,15 +897,21 @@ async function loadApiTranslation(id) {
   // Only the 66 books of the Protestant Bible (order 1 to 66); apocrypha are left out.
   // Book names are taken from the app's own list, so the same books always match (some APIs use "Yochanan" for John).
   const names = window.__KJV__.map(b => b.name);
-  return j.books.filter(b => b.order <= 66).sort((a, b) => a.order - b.order).map((b, i) => ({ name: names[i], chapters: b.chapters.map(c => (c.chapter.content || []).filter(x => x.type === "verse").map(x => x.text)) }));
+  const byOrder = new Map(j.books.filter(b => b.order <= 66).map(b => [b.order, b]));
+  return names.map((name, i) => {
+    const b = byOrder.get(i + 1);
+    return { name, chapters: b ? b.chapters.map(c => (c.chapter.content || []).filter(x => x.type === "verse").map(x => x.text)) : [] };
+  });
 }
 // The list of complete Bibles (271 of the 1,530), downloaded once and kept.
 let catalogue = null;
 async function loadCatalogue() {
   if (catalogue) return catalogue;
+  // Only Bibles we may use: public domain, or commercial use and changes both allowed. Copyrighted ones are left out.
+  const allowedLicense = x => !!x.license && (x.license.publicDomain === true || (x.license.commercialUse === "allowed" && x.license.derivatives === "allowed"));
   // Only the fields the picker uses are kept, so the saved copy is small. The full list is 1.3 MB.
   const url = API_BASE + "available_translations.json";
-  const trimUrl = "scripture-catalogue-trimmed";
+  const trimUrl = "scripture-catalogue-trimmed-2";
   const cache = "caches" in window ? await caches.open("scripture-bible-api") : null;
   let res = cache ? await cache.match(trimUrl) : null;
   if (!res) {
@@ -913,7 +919,7 @@ async function loadCatalogue() {
     if (!full.ok) throw new Error("catalogue");
     const j = await full.json();
     const trimmed = (j.translations || [])
-      .filter(x => x.numberOfBooks === 66 && (x.availableFormats || []).includes("json"))
+      .filter(x => allowedLicense(x) && (x.availableFormats || []).includes("json"))
       .map(x => ({ id: x.id, name: x.name, shortName: x.shortName, language: x.language,
         languageName: x.languageName, languageEnglishName: x.languageEnglishName, textDirection: x.textDirection, numberOfBooks: x.numberOfBooks, availableFormats: ["json"] }));
     res = new Response(JSON.stringify({ translations: trimmed }), { headers: { "content-type": "application/json" } });
@@ -976,7 +982,7 @@ async function loadBibleTree(slot, onPick) {
     list.forEach(meta => {
       if (seen.has(meta.id)) return;
       TRANSLATIONS["api:" + meta.id] = TRANSLATIONS["api:" + meta.id] || apiEntry(meta);
-      items.push({ key: "api:" + meta.id, label: meta.shortName || meta.name, lang: meta.language,
+      items.push({ key: "api:" + meta.id, label: (meta.shortName || meta.name) + (meta.numberOfBooks < 66 ? " · " + meta.numberOfBooks + " books" : ""), lang: meta.language,
         langName: meta.languageEnglishName || meta.languageName || meta.language });
     });
     note.textContent = "";
@@ -1628,6 +1634,7 @@ function renderBible(main, locked = false) {
     list.append(node);
   });
   main.append(list);
+  if (!verses(view.book, view.chapter).length) main.append(el("p", "empty", "This book is not in this translation. Choose another book, or another Bible in Settings."));
   renderCommentary(main);
 
   const i = POS.findIndex(p => p.book === view.book && p.ch === view.chapter);
