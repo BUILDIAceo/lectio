@@ -524,6 +524,12 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .comm-text { display: grid; gap: 12px; font: 16px/1.62 var(--serif); color: var(--ink); max-height: 320px; overflow-y: auto; padding: 4px 10px 4px 2px; overscroll-behavior: contain; }
 .comm-verse { margin: 0; white-space: pre-line; }
 .comm-head-t { font: italic 600 17px var(--serif); color: var(--gold); margin: 6px 0 0; }
+/* Study */
+.study-card { gap: 12px; }
+.study-card > h2 { margin: 0; }
+.study-heads { display: grid; gap: 6px; }
+.study-head { margin: 0; font: italic 600 16px var(--serif); color: var(--gold); }
+.study-out { font: 16px/1.62 var(--serif); color: var(--ink); }
 /* Safety */
 .comm-report { opacity: .5; padding: 4px 6px; }
 .comm-report:hover, .comm-report:focus-visible { opacity: 1; }
@@ -671,7 +677,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 <script src="bible.js"></script>
 <script>
-const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["pray", "Pray"], ["marks", "Highlights"], ["community", "Community"], ["settings", "Settings"]];
+const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["study", "Study"], ["pray", "Pray"], ["marks", "Highlights"], ["community", "Community"], ["settings", "Settings"]];
 const SUBS = [["ot", "Old Testament"], ["nt", "New Testament"], ["gospels", "Gospels"], ["apostles", "Apostles"], ["wisdom", "Wisdom"]];
 const COLORS = ["yellow", "green", "blue", "pink"];
 const FRIENDLY = {
@@ -2278,6 +2284,64 @@ function remindCard() {
   return card;
 }
 
+/* ---------- Study: plain-English chapter explanations, for school RE lessons ---------- */
+const studyHeads = {};
+async function studyHeadings(b, c) {
+  const key = b + " " + c;
+  if (studyHeads[key]) return studyHeads[key];
+  // The BSB has section headings in modern English (the KJV data does not).
+  const res = await fetch(API_BASE + "BSB/" + bookCode(b) + "/" + c + ".json");
+  if (!res.ok) throw new Error("headings");
+  const j = await res.json();
+  const heads = ((j.chapter && j.chapter.content) || []).filter(x => x.type === "heading").map(x => (x.content || []).join(" ")).filter(Boolean);
+  studyHeads[key] = heads;
+  return heads;
+}
+// Explanations are written once per chapter and kept on this device. (Not synced, to keep the account small.)
+const studyCache = () => store.get("study-cache", {});
+function renderStudy(main) {
+  const b = view.book, c = view.chapter, key = b + " " + c;
+  main.append(el("h2", "section", "Study"));
+
+  const head = el("section", "glass card study-card");
+  head.append(el("p", "eyebrow", "Chapter"), el("h2", null, key));
+  const heads = el("div", "study-heads");
+  head.append(heads);
+  main.append(head);
+  studyHeadings(b, c).then(list => {
+    heads.replaceChildren(...list.map(h => el("p", "study-head", h)));
+    if (!list.length) heads.append(el("p", "opt-note", "This chapter has no section headings."));
+  }).catch(() => heads.replaceChildren(el("p", "opt-note", "Section headings could not load.")));
+
+  const card = el("section", "glass card study-card");
+  card.append(el("p", "eyebrow", "Explanation"));
+  const out = el("div", "study-out");
+  card.append(out);
+  main.append(card);
+  const saved = studyCache()[key];
+  if (saved) renderOverview(out, saved.text);
+  else {
+    const go = el("button", "btn", "Explain this chapter"); go.type = "button"; go.style.justifySelf = "start";
+    go.onclick = () => { go.remove(); makeExplanation(out, b, c); };
+    card.append(go);
+  }
+}
+function makeExplanation(out, b, c) {
+  const key = b + " " + c;
+  out.replaceChildren(loadingEl("Writing the explanation"));
+  const prompt = "You are a friendly religious education teacher. Explain the Bible chapter " + key + " for a school student aged 13 to 16. " +
+    "Be fair to all Christian traditions and accurate about what the text says. Use Markdown with these bold lead-ins, each followed by a short paragraph or a short list: " +
+    "**What happens**, **Background**, **Key ideas**, **Think about it** (three open questions). Plain English, under 350 words.";
+  askAI(prompt, { modelTier: "quick" }).then(r => {
+    const text = (r && r.text) || "";
+    if (!text) throw new Error("empty");
+    const cache = studyCache();
+    cache[key] = { text, at: Date.now() };
+    store.set("study-cache", cache);
+    renderOverview(out, text, true);
+  }).catch(e => { out.textContent = (e && FRIENDLY[e.code]) || "The explanation could not be written. Try again later."; });
+}
+
 // ---------- Safety: reports, blocks and privacy ----------
 var blockedIds = new Set();
 async function loadBlocked(client) {
@@ -3026,6 +3090,7 @@ function render() {
   else if (view.tab === "today") renderToday(main);
   else if (view.tab === "search") renderSearch(main);
   else if (view.tab === "quiz") renderQuiz(main);
+  else if (view.tab === "study") renderStudy(main);
   else if (view.tab === "pray") renderPray(main, gateLocked());
   else if (view.tab === "settings") renderSettings(main);
   else if (view.tab === "community") renderCommunity(main);
