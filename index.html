@@ -527,18 +527,27 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 /* Profile pages */
 .av-link { cursor: pointer; transition: transform .2s; }
 .av-link:hover, .av-link:focus-visible { transform: scale(1.06); outline: none; }
-.profile-card { padding: 0; overflow: hidden; gap: 0; }
-.profile-banner { height: 150px; }
-.profile-banner-small { height: 44px; border-radius: 12px; }
-.profile-head { display: flex; align-items: flex-end; gap: 16px; padding: 0 22px; margin-top: -48px; }
-.profile-av { box-shadow: 0 0 0 4px rgba(255,253,246,.95), 0 10px 24px -10px rgba(0,0,0,.4); }
-.profile-names { display: grid; gap: 6px; padding-bottom: 6px; min-width: 0; }
-.profile-names h2 { margin: 0; font: 600 26px/1.1 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
-.faith-chip { justify-self: start; padding: 4px 11px; border-radius: 999px; font: 600 12px var(--sans); background: rgba(243,199,90,.28); color: var(--gold); }
-.profile-bio { font: 16px/1.6 var(--serif); color: var(--ink); padding: 14px 22px 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.profile-card > h3 { padding: 0 22px; margin: 22px 0 6px; font: 600 15px var(--sans); color: var(--muted); }
-.profile-post { padding: 12px 22px; border-top: 1px solid var(--glass-edge, rgba(0,0,0,.1)); display: grid; gap: 4px; }
-.profile-post .comm-body { margin: 0; }
+.profile-back { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; margin: 0 0 12px; cursor: pointer; color: var(--ink); background: rgba(255,253,246,.9); border: 1px solid rgba(154,100,24,.25); box-shadow: 0 8px 20px -12px rgba(0,0,0,.35); transition: transform .2s, background .2s; }
+.profile-back:hover, .profile-back:focus-visible { transform: translateX(-3px); outline: none; }
+.dark .profile-back { background: rgba(255,255,255,.08); border-color: rgba(247,210,122,.3); }
+.profile-card { padding: 0; gap: 0; overflow: hidden; border-radius: 28px; }
+.profile-hero { position: relative; height: 190px; isolation: isolate; }
+.profile-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 120% at 85% -10%, rgba(255,255,255,.42), transparent 60%), linear-gradient(to bottom, transparent 40%, rgba(0,0,0,.22)); }
+.profile-av { position: absolute; left: 26px; bottom: -54px; z-index: 2; box-shadow: 0 0 0 6px rgba(255,253,246,.96), 0 18px 34px -14px rgba(0,0,0,.55); }
+.dark .profile-av { box-shadow: 0 0 0 6px #1d1810, 0 18px 34px -14px rgba(0,0,0,.8); }
+.profile-body { display: grid; gap: 12px; padding: 66px 26px 0; }
+.profile-body h2 { margin: 0; font: 600 32px/1.1 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
+.faith-chip { justify-self: start; padding: 5px 13px; border-radius: 999px; font: 600 12.5px var(--sans); letter-spacing: .02em; background: rgba(243,199,90,.3); color: var(--gold); border: 1px solid rgba(243,199,90,.5); }
+.profile-stats { display: flex; gap: 22px; }
+.profile-stat { display: flex; align-items: baseline; gap: 6px; font: 14px var(--sans); color: var(--muted); }
+.profile-stat b { font: 600 19px var(--sans); color: var(--ink); }
+.profile-bio { margin: 2px 0 0; padding: 16px 18px; border-radius: 18px; background: rgba(255,255,255,.45); border: 1px solid var(--glass-edge, rgba(0,0,0,.08)); font: 17px/1.65 var(--serif); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.dark .profile-bio { background: rgba(255,255,255,.04); }
+.profile-feed { display: grid; gap: 12px; padding: 24px 26px 30px; }
+.profile-feed-title { margin: 0 0 2px; font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.profile-post { display: grid; gap: 6px; padding: 15px 17px; border-radius: 20px; background: rgba(255,255,255,.5); border: 1px solid var(--glass-edge, rgba(0,0,0,.08)); }
+.dark .profile-post { background: rgba(255,255,255,.04); }
+.profile-post .comm-body { margin: 0; font-size: 16px; }
 .profile-edit { display: grid; gap: 10px; margin-top: 14px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .swatch-btn { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
@@ -2263,12 +2272,16 @@ const FAITHS = ["Not specified", "Catholic", "Orthodox", "Anglican", "Lutheran",
 const BANNER_COLOURS = ["#b57a1f", "#2f6f5e", "#3b5b9a", "#7a3b8f", "#a33b4f", "#4f6b2a", "#2c2c3a", "#c2703d"];
 function bannerStyle(c) { return c ? c : "linear-gradient(135deg, #f7d27a, #b57a1f)"; }
 async function renderProfile(main, uid) {
-  const back = el("button", "btn ghost", "← Community"); back.type = "button"; back.style.justifySelf = "start";
+  // Icon-only back button, above the card.
+  const back = el("button", "profile-back");
+  back.type = "button"; back.title = "Back to Community"; back.setAttribute("aria-label", "Back to Community");
+  back.append(icon("back", 20));
   back.onclick = () => { communityProfile = null; render(); };
   main.append(back);
   const card = el("section", "glass card profile-card");
   card.append(el("p", "opt-note", "Loading…"));
   main.append(card);
+  const stat = (n, label) => { const s = el("div", "profile-stat"); s.append(el("b", null, String(n)), el("span", null, label)); return s; };
   try {
     const client = await cloudLoad();
     const [p, posts] = await Promise.all([
@@ -2279,24 +2292,32 @@ async function renderProfile(main, uid) {
     const prof = p.data || { user_id: uid };
     if (prof.avatar_url) avatarCache[uid] = prof.avatar_url;
     if (prof.username) nameCache[uid] = prof.username;
-    const banner = el("div", "profile-banner");
-    banner.style.background = bannerStyle(prof.banner);
-    const head = el("div", "profile-head");
-    const av = avatarEl(uid, 96); av.classList.add("profile-av");
-    const names = el("div", "profile-names");
-    names.append(el("h2", null, displayName(uid)));
-    if (prof.faith && prof.faith !== "Not specified") names.append(el("span", "faith-chip", prof.faith));
-    head.append(av, names);
-    const bio = el("p", "profile-bio", prof.bio || "No description yet.");
-    card.replaceChildren(banner, head, bio);
-    card.append(el("h3", null, "Posts"));
-    const rows = (posts.data || []);
-    if (!rows.length) card.append(el("p", "profile-post opt-note", "No posts yet."));
+    const rows = posts.data || [];
+
+    // Hero: banner with the picture sitting on its lower edge. The name goes below it, so it never overlaps.
+    const hero = el("div", "profile-hero");
+    hero.style.background = bannerStyle(prof.banner);
+    const av = avatarEl(uid, 104); av.classList.add("profile-av");
+    hero.append(av);
+
+    const body = el("div", "profile-body");
+    body.append(el("h2", null, displayName(uid)));
+    if (prof.faith && prof.faith !== "Not specified") body.append(el("span", "faith-chip", prof.faith));
+    const stats = el("div", "profile-stats");
+    stats.append(stat(rows.length, rows.length === 1 ? "post" : "posts"));
+    body.append(stats, el("p", "profile-bio", prof.bio || "No description yet."));
+
+    const feed = el("div", "profile-feed");
+    feed.append(el("p", "profile-feed-title", "Recent posts"));
+    if (!rows.length) feed.append(el("p", "opt-note", "No posts yet."));
     rows.forEach(r => {
-      const item = el("div", "profile-post");
-      item.append(el("p", "comm-time", timeAgo(r.created_at)), el("p", "comm-body", r.body));
-      card.append(item);
+      const item = el("article", "profile-post");
+      const top = el("div", "comm-top");
+      top.append(el("span", "comm-name", displayName(uid)), el("span", "comm-time", timeAgo(r.created_at)));
+      item.append(top, el("p", "comm-body", r.body));
+      feed.append(item);
     });
+    card.replaceChildren(hero, body, feed);
   } catch (e) {
     card.replaceChildren(el("p", "opt-note err", "Could not load this profile. " + ((e && e.message) || "")));
   }
@@ -2372,7 +2393,8 @@ function timeAgo(iso) {
 const ICON_PATHS = {
   reply: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
-  send: "M12 19V5M6 11l6-6 6 6"
+  send: "M12 19V5M6 11l6-6 6 6",
+  back: "M15 5l-7 7 7 7"
 };
 function icon(name, size = 16) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
