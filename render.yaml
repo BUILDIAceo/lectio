@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: lectio
+    name: scripture
     runtime: node
     plan: free
     buildCommand: echo "No build step"
