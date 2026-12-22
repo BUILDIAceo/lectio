@@ -468,6 +468,15 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 /* Settings tab */
 .opt-group { margin-bottom: 22px; }
 .opt-group h3 { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 8px; }
+.folders { display: grid; gap: 8px; }
+.folder { border: 1px solid var(--glass-edge, rgba(0,0,0,.12)); border-radius: 14px; background: var(--glass, rgba(255,255,255,.4)); overflow: hidden; }
+.folder > summary { cursor: pointer; padding: 12px 14px; font: 600 15px var(--sans); color: var(--ink); list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.folder > summary::-webkit-details-marker { display: none; }
+.folder > summary::after { content: "+"; color: var(--muted); font-size: 18px; }
+.folder[open] > summary::after { content: "−"; }
+.folder[open] > summary { border-bottom: 1px solid var(--glass-edge, rgba(0,0,0,.12)); }
+.folder .opt-group { margin: 12px 14px 14px; }
+.folder .opt-group h3 { display: none; }
 .opt-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .opt { width: auto; font: 500 14px var(--sans); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass-strong); color: var(--ink); cursor: pointer; }
 .opt[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -563,23 +572,28 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // Public-domain translations. The King James text is embedded; the others load on demand.
 const TRANSLATIONS = {
-  kjv: { label: "King James", full: "King James Version", file: null, global: "__KJV__" },
-  asv: { label: "American Standard", full: "American Standard Version (1901)", file: "bible-asv.js", global: "__BIBLE_ASV__" },
-  bbe: { label: "Basic English", full: "Bible in Basic English", file: "bible-bbe.js", global: "__BIBLE_BBE__" },
-  web: { label: "World English", full: "World English Bible", file: "bible-web.js", global: "__BIBLE_WEB__" },
-  darby: { label: "Darby", full: "Darby Translation (1890)", file: "bible-darby.js", global: "__BIBLE_DARBY__" },
-  erv: { label: "English Revised", full: "English Revised Version (1885)", file: "bible-erv.js", global: "__BIBLE_ERV__" },
-  akjv: { label: "American King James", full: "American King James Version", file: "bible-akjv.js", global: "__BIBLE_AKJV__" },
-  kjvpce: { label: "KJV Pure Cambridge", full: "King James Version: Pure Cambridge Edition", file: "bible-kjvpce.js", global: "__BIBLE_KJVPCE__" },
-  geneva1599: { label: "Geneva 1599", full: "Geneva Bible (1599)", file: "bible-geneva1599.js", global: "__BIBLE_GENEVA1599__" },
-  webster: { label: "Webster", full: "Webster Bible (1833)", file: "bible-webster.js", global: "__BIBLE_WEBSTER__" },
-  ylt: { label: "Young's Literal", full: "Young's Literal Translation (1898)", file: "bible-ylt.js", global: "__BIBLE_YLT__" },
-  rotherham: { label: "Rotherham", full: "The Emphasised Bible (Rotherham)", file: "bible-rotherham.js", global: "__BIBLE_ROTHERHAM__" },
-  mkjv: { label: "Modern King James", full: "Green's Modern King James Version", file: "bible-mkjv.js", global: "__BIBLE_MKJV__" },
-  litv: { label: "Literal Translation", full: "Green's Literal Translation", file: "bible-litv.js", global: "__BIBLE_LITV__" },
-  bsb: { label: "Berean Standard", full: "Berean Standard Bible", file: "bible-bsb.js", global: "__BIBLE_BSB__" },
-  nheb: { label: "New Heart English", full: "New Heart English Bible", file: "bible-nheb.js", global: "__BIBLE_NHEB__" }
+  kjv: { label: "King James", full: "King James Version", file: null, global: "__KJV__", lang: "en" },
+  asv: { label: "American Standard", full: "American Standard Version (1901)", file: "bible-asv.js", global: "__BIBLE_ASV__", lang: "en" },
+  bbe: { label: "Basic English", full: "Bible in Basic English", file: "bible-bbe.js", global: "__BIBLE_BBE__", lang: "en" },
+  web: { label: "World English", full: "World English Bible", file: "bible-web.js", global: "__BIBLE_WEB__", lang: "en" },
+  darby: { label: "Darby", full: "Darby Translation (1890)", file: "bible-darby.js", global: "__BIBLE_DARBY__", lang: "en" },
+  erv: { label: "English Revised", full: "English Revised Version (1885)", file: "bible-erv.js", global: "__BIBLE_ERV__", lang: "en" },
+  akjv: { label: "American King James", full: "American King James Version", file: "bible-akjv.js", global: "__BIBLE_AKJV__", lang: "en" },
+  kjvpce: { label: "KJV Pure Cambridge", full: "King James Version: Pure Cambridge Edition", file: "bible-kjvpce.js", global: "__BIBLE_KJVPCE__", lang: "en" },
+  geneva1599: { label: "Geneva 1599", full: "Geneva Bible (1599)", file: "bible-geneva1599.js", global: "__BIBLE_GENEVA1599__", lang: "en" },
+  webster: { label: "Webster", full: "Webster Bible (1833)", file: "bible-webster.js", global: "__BIBLE_WEBSTER__", lang: "en" },
+  ylt: { label: "Young's Literal", full: "Young's Literal Translation (1898)", file: "bible-ylt.js", global: "__BIBLE_YLT__", lang: "en" },
+  rotherham: { label: "Rotherham", full: "The Emphasised Bible (Rotherham)", file: "bible-rotherham.js", global: "__BIBLE_ROTHERHAM__", lang: "en" },
+  mkjv: { label: "Modern King James", full: "Green's Modern King James Version", file: "bible-mkjv.js", global: "__BIBLE_MKJV__", lang: "en" },
+  litv: { label: "Literal Translation", full: "Green's Literal Translation", file: "bible-litv.js", global: "__BIBLE_LITV__", lang: "en" },
+  bsb: { label: "Berean Standard", full: "Berean Standard Bible", file: "bible-bsb.js", global: "__BIBLE_BSB__", lang: "en" },
+  nheb: { label: "New Heart English", full: "New Heart English Bible", file: "bible-nheb.js", global: "__BIBLE_NHEB__", lang: "en" },
+  sparv: { label: "Reina-Valera", full: "Reina-Valera (1909)", file: "bible-sparv.js", global: "__BIBLE_SPARV__", lang: "es" },
+  frebdm1744: { label: "Martin", full: "Bible de David Martin (1744)", file: "bible-frebdm1744.js", global: "__BIBLE_FREBDM1744__", lang: "fr" },
+  gerelb1905: { label: "Elberfelder", full: "Elberfelder Bibel (1905)", file: "bible-gerelb1905.js", global: "__BIBLE_GERELB1905__", lang: "de" },
+  gertafel: { label: "Tafelbibel", full: "Tafelbibel (1911)", file: "bible-gertafel.js", global: "__BIBLE_GERTAFEL__", lang: "de" }
 };
+const LANGS = { en: "English", es: "Spanish", fr: "French", de: "German" };
 let trKey = store.get("lectio-translation", "kjv");
 let fontChoice = store.get("scripture-font", "standard");
 let themeChoice = store.get("scripture-theme", "system");
@@ -1789,10 +1803,21 @@ function renderSettings(main) {
     String(g.n),
     key => { store.set("lectio-goal", { unit: g.unit, n: Number(key) }); render(); }));
   main.append(el("p", "opt-note", "When on, the other tabs stay locked until you reach the goal above and pray. The Bible stays open for reading until then. Today: " + goalText() + "."));
-  main.append(optGroup("Bible version",
-    Object.keys(TRANSLATIONS).map(k => [k, TRANSLATIONS[k].label]),
-    trKey,
-    key => useTranslation(key, err => { if (err) status.textContent = err; else render(); })));
+  // Bible versions, in one folder per language. The folder holding the current version opens.
+  const pickVersion = key => useTranslation(key, err => { if (err) status.textContent = err; else render(); });
+  const folders = el("div", "folders");
+  Object.keys(LANGS).forEach(lang => {
+    const keys = Object.keys(TRANSLATIONS).filter(k => TRANSLATIONS[k].lang === lang);
+    if (!keys.length) return;
+    const folder = el("details", "folder");
+    folder.open = TRANSLATIONS[trKey].lang === lang;
+    folder.append(el("summary", null, LANGS[lang] + " (" + keys.length + ")"),
+      optGroup("", keys.map(k => [k, TRANSLATIONS[k].label]), trKey, pickVersion));
+    folders.append(folder);
+  });
+  const versions = el("section", "opt-group");
+  versions.append(el("h3", null, "Bible version"), folders);
+  main.append(versions);
   const full = el("p", "opt-note", "Showing: " + trName() + ".");
   main.append(full, status);
   main.append(optGroup("Appearance",
