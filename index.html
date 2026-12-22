@@ -524,6 +524,26 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .comm-text { display: grid; gap: 12px; font: 16px/1.62 var(--serif); color: var(--ink); max-height: 320px; overflow-y: auto; padding: 4px 10px 4px 2px; overscroll-behavior: contain; }
 .comm-verse { margin: 0; white-space: pre-line; }
 .comm-head-t { font: italic 600 17px var(--serif); color: var(--gold); margin: 6px 0 0; }
+/* Profile pages */
+.av-link { cursor: pointer; transition: transform .2s; }
+.av-link:hover, .av-link:focus-visible { transform: scale(1.06); outline: none; }
+.profile-card { padding: 0; overflow: hidden; gap: 0; }
+.profile-banner { height: 150px; }
+.profile-banner-small { height: 44px; border-radius: 12px; }
+.profile-head { display: flex; align-items: flex-end; gap: 16px; padding: 0 22px; margin-top: -48px; }
+.profile-av { box-shadow: 0 0 0 4px rgba(255,253,246,.95), 0 10px 24px -10px rgba(0,0,0,.4); }
+.profile-names { display: grid; gap: 6px; padding-bottom: 6px; min-width: 0; }
+.profile-names h2 { margin: 0; font: 600 26px/1.1 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
+.faith-chip { justify-self: start; padding: 4px 11px; border-radius: 999px; font: 600 12px var(--sans); background: rgba(243,199,90,.28); color: var(--gold); }
+.profile-bio { font: 16px/1.6 var(--serif); color: var(--ink); padding: 14px 22px 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-card > h3 { padding: 0 22px; margin: 22px 0 6px; font: 600 15px var(--sans); color: var(--muted); }
+.profile-post { padding: 12px 22px; border-top: 1px solid var(--glass-edge, rgba(0,0,0,.1)); display: grid; gap: 4px; }
+.profile-post .comm-body { margin: 0; }
+.profile-edit { display: grid; gap: 10px; margin-top: 14px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.swatch-btn { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.swatch-btn[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(255,253,246,.9) inset; }
+.swatch-custom { width: 36px; height: 32px; border: 0; background: none; padding: 0; cursor: pointer; }
 /* Community */
 .uname-row { align-items: center; }
 .uname-row .field { flex: 1 1 200px; width: auto; margin: 0; }
@@ -2236,6 +2256,110 @@ function remindCard() {
   return card;
 }
 
+// ---------- Profile pages: opened only from a picture on a post ----------
+let communityProfile = null;
+function openProfile(uid) { communityProfile = uid; render(); }
+const FAITHS = ["Not specified", "Catholic", "Orthodox", "Anglican", "Lutheran", "Reformed or Presbyterian", "Baptist", "Methodist", "Pentecostal", "Evangelical", "Non-denominational", "Adventist", "Messianic", "Creationist", "Other"];
+const BANNER_COLOURS = ["#b57a1f", "#2f6f5e", "#3b5b9a", "#7a3b8f", "#a33b4f", "#4f6b2a", "#2c2c3a", "#c2703d"];
+function bannerStyle(c) { return c ? c : "linear-gradient(135deg, #f7d27a, #b57a1f)"; }
+async function renderProfile(main, uid) {
+  const back = el("button", "btn ghost", "← Community"); back.type = "button"; back.style.justifySelf = "start";
+  back.onclick = () => { communityProfile = null; render(); };
+  main.append(back);
+  const card = el("section", "glass card profile-card");
+  card.append(el("p", "opt-note", "Loading…"));
+  main.append(card);
+  try {
+    const client = await cloudLoad();
+    const [p, posts] = await Promise.all([
+      client.from("profiles").select("user_id,username,avatar_url,bio,faith,banner").eq("user_id", uid).maybeSingle(),
+      client.from("posts").select("id,body,created_at").eq("user_id", uid).is("parent_id", null).order("created_at", { ascending: false }).limit(30)
+    ]);
+    if (p.error) throw p.error;
+    const prof = p.data || { user_id: uid };
+    if (prof.avatar_url) avatarCache[uid] = prof.avatar_url;
+    if (prof.username) nameCache[uid] = prof.username;
+    const banner = el("div", "profile-banner");
+    banner.style.background = bannerStyle(prof.banner);
+    const head = el("div", "profile-head");
+    const av = avatarEl(uid, 96); av.classList.add("profile-av");
+    const names = el("div", "profile-names");
+    names.append(el("h2", null, displayName(uid)));
+    if (prof.faith && prof.faith !== "Not specified") names.append(el("span", "faith-chip", prof.faith));
+    head.append(av, names);
+    const bio = el("p", "profile-bio", prof.bio || "No description yet.");
+    card.replaceChildren(banner, head, bio);
+    card.append(el("h3", null, "Posts"));
+    const rows = (posts.data || []);
+    if (!rows.length) card.append(el("p", "profile-post opt-note", "No posts yet."));
+    rows.forEach(r => {
+      const item = el("div", "profile-post");
+      item.append(el("p", "comm-time", timeAgo(r.created_at)), el("p", "comm-body", r.body));
+      card.append(item);
+    });
+  } catch (e) {
+    card.replaceChildren(el("p", "opt-note err", "Could not load this profile. " + ((e && e.message) || "")));
+  }
+}
+// Your own description, faith and banner colour, shown in Settings.
+function profileEditor(msg) {
+  const box = el("div", "profile-edit");
+  box.append(el("h3", null, "Your profile"));
+  const bioLabel = el("span", "uname-label", "Description");
+  const bio = el("textarea", "field comm-input"); bio.rows = 3; bio.maxLength = 300;
+  bio.setAttribute("aria-label", "Description");
+  const faithLabel = el("span", "uname-label", "Faith");
+  const faith = el("select", "field"); FAITHS.forEach(f => faith.append(new Option(f, f)));
+  const colourLabel = el("span", "uname-label", "Banner colour");
+  let colour = BANNER_COLOURS[0];
+  const swatches = el("div", "swatches");
+  const preview = el("div", "profile-banner profile-banner-small");
+  const paint = () => {
+    preview.style.background = bannerStyle(colour);
+    swatches.querySelectorAll(".swatch-btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.c === colour)));
+  };
+  BANNER_COLOURS.forEach(c => {
+    const b = el("button", "swatch-btn"); b.type = "button"; b.dataset.c = c; b.style.background = c;
+    b.setAttribute("aria-label", "Banner " + c);
+    b.onclick = () => { colour = c; paint(); };
+    swatches.append(b);
+  });
+  const custom = document.createElement("input"); custom.type = "color"; custom.value = BANNER_COLOURS[0];
+  custom.setAttribute("aria-label", "Custom banner colour");
+  custom.className = "swatch-custom";
+  custom.oninput = () => { colour = custom.value; paint(); };
+  swatches.append(custom);
+  const save = el("button", "btn", "Save profile"); save.type = "button"; save.style.justifySelf = "start";
+  save.onclick = async () => {
+    save.disabled = true; msg.textContent = "Saving…";
+    try {
+      const client = await cloudLoad();
+      const { error } = await client.from("profiles").upsert({ user_id: cloudUser.id, bio: bio.value.trim() || null,
+        faith: faith.value === "Not specified" ? null : faith.value, banner: colour, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      msg.textContent = "Profile saved.";
+    } catch (e) {
+      msg.textContent = "Could not save the profile. " + (e.message || "") + " (Run supabase/profile-extras.sql once.)";
+    }
+    save.disabled = false;
+  };
+  box.append(bioLabel, bio, faithLabel, faith, colourLabel, swatches, preview, save);
+  (async () => {
+    try {
+      const client = await cloudLoad();
+      const { data } = await client.from("profiles").select("bio,faith,banner").eq("user_id", cloudUser.id).maybeSingle();
+      if (data) {
+        bio.value = data.bio || "";
+        faith.value = data.faith && FAITHS.includes(data.faith) ? data.faith : "Not specified";
+        if (data.banner) { colour = data.banner; custom.value = data.banner; }
+      }
+    } catch (e) { /* the editor still works with blank fields */ }
+    paint();
+  })();
+  paint();
+  return box;
+}
+
 /* ---------- Community: anyone signed in can post and reply. People show by username, or a short id. ---------- */
 function timeAgo(iso) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -2306,6 +2430,7 @@ function composer(label, onSend) {
 }
 
 function renderCommunity(main) {
+  if (communityProfile) return renderProfile(main, communityProfile);
   main.append(el("h2", "section", "Community"));
   if (!cloudUser) {
     const card = el("section", "glass card");
@@ -2356,7 +2481,12 @@ function renderCommunity(main) {
     top.append(name, el("span", "comm-time", timeAgo(r.created_at)));
     if (r.user_id === me) top.append(delBtn(r.id));
     body.append(top, el("p", "comm-body", r.body));
-    node.append(avatarEl(r.user_id, size), body);
+    const av = avatarEl(r.user_id, size);
+    av.classList.add("av-link");
+    av.tabIndex = 0; av.setAttribute("role", "button"); av.setAttribute("aria-label", "View profile");
+    av.onclick = () => openProfile(r.user_id);
+    av.onkeydown = e => { if (e.key === "Enter") openProfile(r.user_id); };
+    node.append(av, body);
     return { node, body };
   };
   const postEl = (p, replies) => {
@@ -2580,7 +2710,7 @@ function renderSettings(main) {
     };
     ui.addEventListener("keydown", e => { if (e.key === "Enter") usave.click(); });
     uname.append(el("span", "comm-name uname-label", "Username"), ui, usave);
-    acctBox.append(pic, uname, row);
+    acctBox.append(pic, uname, profileEditor(msg), row);
     if (isAdmin) {
       const ar = el("div", "acct-row");
       const a = el("a", "btn ghost", "Open admin dashboard");
@@ -2687,6 +2817,7 @@ function renderMarks(main) {
 }
 
 function render() {
+  if (view.tab !== "community") communityProfile = null;
   { const m = $("main"); if (m) m.dir = (TRANSLATIONS[trKey] && TRANSLATIONS[trKey].dir) || "ltr"; }
   // While locked, the app stays on the reading goal, or on Pray once the reading is done.
   if (gateLocked()) {
