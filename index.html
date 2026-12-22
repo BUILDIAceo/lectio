@@ -469,6 +469,8 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .opt-group { margin-bottom: 22px; }
 .opt-group h3 { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 8px; }
 .folders { display: grid; gap: 8px; }
+.acct-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.acct-box .field { display: block; width: 100%; margin: 6px 0; }
 .folder { border: 1px solid var(--glass-edge, rgba(0,0,0,.12)); border-radius: 14px; background: var(--glass, rgba(255,255,255,.4)); overflow: hidden; }
 .folder > summary { cursor: pointer; padding: 12px 14px; font: 600 15px var(--sans); color: var(--ink); list-style: none; display: flex; justify-content: space-between; align-items: center; }
 .folder > summary::-webkit-details-marker { display: none; }
@@ -559,8 +561,71 @@ const FRIENDLY = {
 
 const store = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (typeof cloudPush === "function") cloudPush(k); }
 };
+
+/* ---------- Accounts (Supabase). Optional: the app works fully without signing in. ---------- */
+const SB_URL = "https://iwpxwrwrsxiehhqyzpdv.supabase.co";
+const SB_KEY = "sb_publishable_oAt9h0Gx6qOGQFs_N9fLAA_E15TVUUu";
+const SYNC_KEY = /^(lectio|scripture)-/;
+var cloudUser = null;
+var cloudClient = null;
+var cloudTimer = null;
+var cloudPending = new Set();
+var cloudNote = "";
+async function cloudLoad() {
+  if (cloudClient) return cloudClient;
+  if (!window.supabase) {
+    await new Promise((res, rej) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
+      sc.onload = res;
+      sc.onerror = () => rej(new Error("Could not load sign-in. Check your connection."));
+      document.head.append(sc);
+    });
+  }
+  cloudClient = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  return cloudClient;
+}
+// Save one changed setting to the account (queued, so a burst of changes is one request).
+function cloudPush(k) {
+  if (!cloudUser || !SYNC_KEY.test(k)) return;
+  cloudPending.add(k);
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(cloudFlush, 800);
+}
+async function cloudFlush() {
+  if (!cloudUser || !cloudPending.size) return;
+  const keys = [...cloudPending];
+  cloudPending.clear();
+  const rows = keys.map(key => {
+    let value = null;
+    try { value = JSON.parse(localStorage.getItem(key)); } catch {}
+    return { user_id: cloudUser.id, key, value, updated_at: new Date().toISOString() };
+  }).filter(r => r.value !== null);
+  if (!rows.length) return;
+  const client = await cloudLoad();
+  const { error } = await client.from("user_data").upsert(rows, { onConflict: "user_id,key" });
+  if (error) { cloudNote = "Could not sync just now. Your changes are saved on this device."; keys.forEach(k => cloudPending.add(k)); }
+}
+// Bring the account's settings to this device. Account values win; device-only values are uploaded.
+async function cloudPullAll() {
+  if (!cloudUser) return;
+  const client = await cloudLoad();
+  const { data, error } = await client.from("user_data").select("key,value");
+  if (error) { cloudNote = "Could not sync. Try again."; return; }
+  const remote = new Set();
+  (data || []).forEach(r => { remote.add(r.key); try { localStorage.setItem(r.key, JSON.stringify(r.value)); } catch {} });
+  Object.keys(localStorage).filter(k => SYNC_KEY.test(k) && !remote.has(k)).forEach(k => cloudPending.add(k));
+  await cloudFlush();
+  cloudNote = "Synced " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+}
+// On launch: if this device was signed in before, quietly restore the session.
+if (Object.keys(localStorage).some(k => k.startsWith("sb-"))) {
+  cloudLoad().then(c => c.auth.getSession()).then(({ data }) => {
+    if (data && data.session) { cloudUser = data.session.user; return cloudPullAll().then(() => render()); }
+  }).catch(() => {});
+}
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -1803,6 +1868,56 @@ function renderSettings(main) {
     String(g.n),
     key => { store.set("lectio-goal", { unit: g.unit, n: Number(key) }); render(); }));
   main.append(el("p", "opt-note", "When on, the other tabs stay locked until you reach the goal above and pray. The Bible stays open for reading until then. Today: " + goalText() + "."));
+  // Account (optional)
+  const acct = el("section", "opt-group");
+  acct.append(el("h3", null, "Account"));
+  const acctBox = el("div", "glass card");
+  const acctNote = el("p", "opt-note", cloudUser ? "Signed in as " + cloudUser.email + ". Your settings and progress sync to this account." : "Sign in to keep your progress and settings on every device. The app works without an account.");
+  acctBox.append(acctNote);
+  const msg = el("p", "opt-note", cloudNote);
+  if (!cloudUser) {
+    const email = el("input", "field"); email.type = "email"; email.placeholder = "Email"; email.autocomplete = "email";
+    const pass = el("input", "field"); pass.type = "password"; pass.placeholder = "Password (6+ characters)"; pass.autocomplete = "current-password";
+    const row = el("div", "acct-row");
+    const busy = b => { b.disabled = true; };
+    const go = async (fn, b) => {
+      busy(b); msg.textContent = "Working…";
+      try { await fn(); } catch (e) { msg.textContent = e.message || "Something went wrong."; }
+      b.disabled = false;
+    };
+    const signIn = el("button", "btn", "Sign in"); signIn.type = "button";
+    signIn.onclick = () => go(async () => {
+      const client = await cloudLoad();
+      const { data, error } = await client.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
+      if (error) throw new Error(error.message);
+      cloudUser = data.user; cloudNote = "Signed in."; await cloudPullAll(); render();
+    }, signIn);
+    const signUp = el("button", "btn ghost", "Create account"); signUp.type = "button";
+    signUp.onclick = () => go(async () => {
+      const client = await cloudLoad();
+      const { data, error } = await client.auth.signUp({ email: email.value.trim(), password: pass.value });
+      if (error) throw new Error(error.message);
+      if (data.session) { cloudUser = data.user; cloudNote = "Account created."; await cloudPullAll(); render(); }
+      else msg.textContent = "Check your email to confirm your account, then sign in.";
+    }, signUp);
+    row.append(signIn, signUp);
+    acctBox.append(email, pass, row, msg);
+  } else {
+    const row = el("div", "acct-row");
+    const sync = el("button", "btn", "Sync now"); sync.type = "button";
+    sync.onclick = async () => { msg.textContent = "Syncing…"; await cloudPullAll(); render(); };
+    const out = el("button", "btn ghost", "Sign out"); out.type = "button";
+    out.onclick = async () => {
+      const client = await cloudLoad();
+      await client.auth.signOut();
+      cloudUser = null; cloudNote = "Signed out. Settings stay on this device."; render();
+    };
+    row.append(sync, out);
+    acctBox.append(row, msg);
+  }
+  acct.append(acctBox);
+  main.append(acct);
+
   // Bible versions, in one folder per language. The folder holding the current version opens.
   const pickVersion = key => useTranslation(key, err => { if (err) status.textContent = err; else render(); });
   const folders = el("div", "folders");
