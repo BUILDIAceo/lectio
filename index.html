@@ -778,7 +778,14 @@ const TRANSLATIONS = {
   sparv: { label: "Reina-Valera", full: "Reina-Valera (1909)", file: "bible-sparv.js", global: "__BIBLE_SPARV__", lang: "es" },
   frebdm1744: { label: "Martin", full: "Bible de David Martin (1744)", file: "bible-frebdm1744.js", global: "__BIBLE_FREBDM1744__", lang: "fr" },
   gerelb1905: { label: "Elberfelder", full: "Elberfelder Bibel (1905)", file: "bible-gerelb1905.js", global: "__BIBLE_GERELB1905__", lang: "de" },
-  gertafel: { label: "Tafelbibel", full: "Tafelbibel (1911)", file: "bible-gertafel.js", global: "__BIBLE_GERTAFEL__", lang: "de" }
+  gertafel: { label: "Tafelbibel", full: "Tafelbibel (1911)", file: "bible-gertafel.js", global: "__BIBLE_GERTAFEL__", lang: "de" },
+  // Downloaded from the Free Use Bible API (public domain, free to use).
+  cpb: { label: "KJV Cambridge", full: "KJV Cambridge Paragraph Bible", file: null, api: "eng_cpb", global: "__API_CPB__", lang: "en" },
+  rv5: { label: "Revised 1895", full: "Revised Version (1895)", file: null, api: "eng_rv5", global: "__API_RV5__", lang: "en" },
+  webu: { label: "World English Updated", full: "World English Bible Updated", file: null, api: "eng_webu", global: "__API_WEBU__", lang: "en" },
+  wmb: { label: "World Messianic", full: "World Messianic Bible", file: null, api: "eng_wmb", global: "__API_WMB__", lang: "en" },
+  msb: { label: "Majority Standard", full: "Majority Standard Bible", file: null, api: "eng_msb", global: "__API_MSB__", lang: "en" },
+  abt: { label: "ASV Byzantine", full: "American Standard Version Byzantine Text", file: null, api: "eng_abt", global: "__API_ABT__", lang: "en" }
 };
 const LANGS = { en: "English", es: "Spanish", fr: "French", de: "German" };
 let trKey = store.get("lectio-translation", "kjv");
@@ -828,17 +835,42 @@ fillBible(window.__KJV__);
 applySettings();
 if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener("change", () => { if (themeChoice === "system") { applySettings(); render(); } });
 const loadedTr = { kjv: true };
+// Translations from the Free Use Bible API (bible.helloao.org). The whole Bible is one download,
+// kept in the browser's cache after the first time, so it opens offline afterwards.
+const API_BASE = "https://bible.helloao.org/api/";
+async function loadApiTranslation(id) {
+  const url = API_BASE + id + "/complete.simple.json";
+  const cache = "caches" in window ? await caches.open("scripture-bible-api") : null;
+  let res = cache ? await cache.match(url) : null;
+  if (!res) {
+    res = await fetch(url);
+    if (!res.ok) throw new Error("Could not download this translation.");
+    if (cache) cache.put(url, res.clone());
+  }
+  const j = await res.json();
+  // Only the 66 books of the Protestant Bible (order 1 to 66); apocrypha are left out.
+  // Book names are taken from the app's own list, so the same books always match (some APIs use "Yochanan" for John).
+  const names = window.__KJV__.map(b => b.name);
+  return j.books.filter(b => b.order <= 66).sort((a, b) => a.order - b.order).map((b, i) => ({ name: names[i], chapters: b.chapters.map(c => (c.chapter.content || []).filter(x => x.type === "verse").map(x => x.text)) }));
+}
 function useTranslation(key, done) {
   const t = TRANSLATIONS[key];
   if (!t) return;
   const apply = () => { trKey = key; store.set("lectio-translation", key); fillBible(window[t.global]); done && done(); };
   if (loadedTr[key]) return apply();
+  if (t.api) {
+    loadApiTranslation(t.api).then(data => { window[t.global] = data; loadedTr[key] = true; apply(); })
+      .catch(() => done && done("Could not download this translation. Check your connection and try again."));
+    return;
+  }
   const sc = document.createElement("script");
   sc.src = t.file;
   sc.onload = () => { loadedTr[key] = true; apply(); };
   sc.onerror = () => done && done("Could not load this translation.");
   document.body.append(sc);
 }
+// A translation saved on this device is loaded again when the app opens (it was lost before).
+if (trKey !== "kjv") useTranslation(trKey, () => render());
 
 // Books in each sub-tab of the Bible tab.
 function subBooks(s) {
