@@ -491,6 +491,12 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .folder[open] > summary { border-bottom: 1px solid var(--glass-edge, rgba(0,0,0,.12)); }
 .folder .opt-group { margin: 12px 14px 14px; }
 .folder .opt-group h3 { display: none; }
+/* Bible version pills: clear colours in light and dark */
+.bible-tree .opt { background: rgba(255,253,246,.95); border: 1px solid rgba(154,100,24,.3); color: #5a3a08; font-weight: 600; box-shadow: 0 4px 12px -8px rgba(154,100,24,.5); }
+.bible-tree .opt[aria-pressed="true"] { background: linear-gradient(180deg, #f7d27a, #d9a441); color: #3b2300; border-color: #d9a441; }
+.dark .bible-tree .opt { background: linear-gradient(180deg, rgba(247,210,122,.32), rgba(217,164,65,.22)); border-color: rgba(247,210,122,.7); color: #fff3cc; box-shadow: 0 0 0 1px rgba(247,210,122,.08), 0 6px 16px -10px rgba(247,210,122,.6); }
+.dark .bible-tree .opt[aria-pressed="true"] { background: linear-gradient(180deg, #f7d27a, #d9a441); color: #2a1a00; }
+.dark .bible-tree .folder .folder { background: rgba(247,210,122,.05); }
 /* Bible version list spacing */
 .bible-tree { display: grid; gap: 12px; }
 .bible-tree > h3 { margin-bottom: 2px; }
@@ -764,6 +770,13 @@ async function checkAdmin() {
 async function afterSignIn() {
   if (!cloudUser) return;
   await Promise.all([loadAvatars([cloudUser.id]).catch(() => {}), checkAdmin()]);
+}
+
+// Opened from a password reset email: the address carries a recovery token. Settings then asks for the new password.
+var recoveryMode = /type=recovery/.test(location.hash);
+if (recoveryMode) {
+  cloudLoad().then(c => c.auth.getUser()).then(({ data }) => { if (data && data.user) cloudUser = data.user; setView({ tab: "settings" }); })
+    .catch(() => { recoveryMode = false; });
 }
 
 // On launch: if this device was signed in before, quietly restore the session.
@@ -2501,7 +2514,34 @@ function renderSettings(main) {
       else msg.textContent = "Check your email to confirm your account, then sign in.";
     }, signUp);
     row.append(signIn, signUp);
+    const forgot = el("button", "btn ghost", "Forgot password?"); forgot.type = "button";
+    forgot.onclick = () => go(async () => {
+      if (!email.value.trim()) throw new Error("Type your email above first.");
+      const client = await cloudLoad();
+      const { error } = await client.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + "/" });
+      if (error) throw new Error(error.message);
+      msg.textContent = "If that email has an account, a reset link is on its way. Open it on this device.";
+    }, forgot);
+    row.append(forgot);
     acctBox.append(email, pass, row, msg);
+  }
+  if (recoveryMode && cloudUser) {
+    acctBox.replaceChildren(el("p", "eyebrow", "Reset password"), el("h2", null, "Choose a new password"));
+    const np = el("input", "field"); np.type = "password"; np.placeholder = "New password (6+ characters)"; np.autocomplete = "new-password";
+    const save = el("button", "btn", "Save new password"); save.type = "button"; save.style.justifySelf = "start";
+    save.onclick = async () => {
+      if (np.value.length < 6) { msg.textContent = "Use at least 6 characters."; return; }
+      save.disabled = true; msg.textContent = "Saving…";
+      const client = await cloudLoad();
+      const { error } = await client.auth.updateUser({ password: np.value });
+      save.disabled = false;
+      if (error) { msg.textContent = "Could not save: " + error.message; return; }
+      recoveryMode = false;
+      history.replaceState(null, "", location.pathname);
+      cloudNote = "Password changed. You are signed in."; render();
+    };
+    acctBox.append(np, save, msg);
+  } else if (!cloudUser) {
   } else {
     const row = el("div", "acct-row");
     const sync = el("button", "btn", "Sync now"); sync.type = "button";
