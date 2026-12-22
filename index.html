@@ -488,6 +488,15 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .folder[open] > summary { border-bottom: 1px solid var(--glass-edge, rgba(0,0,0,.12)); }
 .folder .opt-group { margin: 12px 14px 14px; }
 .folder .opt-group h3 { display: none; }
+/* Bible version list spacing */
+.bible-tree { display: grid; gap: 12px; }
+.bible-tree > h3 { margin-bottom: 2px; }
+.bible-tree > .folder > summary { padding: 14px 16px; }
+.bible-tree .folder .folder { margin: 0 12px; border: 0; background: rgba(255,255,255,.18); border-radius: 12px; }
+.bible-tree .folder .folder > summary { padding: 10px 12px; font: 600 14px var(--sans); }
+.bible-tree .folder .folder .opt-group { margin: 6px 12px 12px; }
+.bible-tree .folder .folder .opt-grid { gap: 8px; }
+.bible-tree .opt-note { margin: 0; }
 /* Original words and commentary */
 .strongs { border-bottom: 1.5px dotted var(--gold); cursor: help; }
 .word-pop { width: min(300px, calc(100vw - 24px)); }
@@ -834,13 +843,18 @@ function applySettings() {
 }
 // Bibles from the API are registered as "api:<id>". They are remembered on this device, so a saved choice survives a reload.
 var apiMeta = store.get("lectio-api-meta", {});
+function apiEntry(meta) {
+  return { label: meta.shortName || meta.id, full: meta.name || meta.id, file: null, api: meta.id,
+    global: "__API_" + meta.id.replace(/[^A-Za-z0-9]/g, "_").toUpperCase() + "__", lang: meta.language || "eng",
+    dir: meta.textDirection === "rtl" ? "rtl" : "ltr" };
+}
+// Remembers a chosen Bible on this device.
 function registerApi(id, meta) {
   apiMeta[id] = meta;
   store.set("lectio-api-meta", apiMeta);
-  TRANSLATIONS["api:" + id] = { label: meta.shortName || id, full: meta.name || id, file: null, api: id,
-    global: "__API_" + id.replace(/[^A-Za-z0-9]/g, "_").toUpperCase() + "__", lang: meta.language || "eng",
-    dir: meta.textDirection === "rtl" ? "rtl" : "ltr" };
+  TRANSLATIONS["api:" + id] = apiEntry(meta);
 }
+
 Object.keys(apiMeta).forEach(id => registerApi(id, apiMeta[id]));
 if (!TRANSLATIONS[trKey]) trKey = "kjv";
 const trName = () => TRANSLATIONS[trKey].full;
@@ -908,47 +922,67 @@ async function loadCatalogue() {
   catalogue = j.translations;
   return catalogue;
 }
-// Language and Bible pickers. A Bible downloads only when you choose it.
-async function loadMoreBibles(slot) {
-  const box = el("section", "opt-group more-bibles");
-  box.append(el("h3", null, "More Bibles, in any language"));
-  box.append(el("p", "opt-note", "Pick a language, then a Bible. Each one downloads the first time you use it (about 8 MB), and the three most recent stay on this device."));
-  const langSel = el("select", "field"); langSel.setAttribute("aria-label", "Language");
-  const verSel = el("select", "field"); verSel.setAttribute("aria-label", "Bible");
-  const use = el("button", "btn", "Use this Bible"); use.type = "button";
-  const msg = el("p", "opt-note");
-  box.append(langSel, verSel, use, msg);
-  slot.replaceChildren(box);
-  let list;
-  try { list = await loadCatalogue(); }
-  catch (e) { langSel.replaceChildren(new Option("Could not load the list. Check your connection.", "")); return; }
-  const langs = new Map();
-  list.forEach(x => {
-    if (!langs.has(x.language)) langs.set(x.language, { name: x.languageEnglishName || x.languageName || x.language, items: [] });
-    langs.get(x.language).items.push(x);
+// Continent, then language, then the Bible. The language code decides the continent; unknown codes go under Other.
+const CONTINENTS = ["Europe", "Asia", "Africa", "Americas", "Oceania", "Other"];
+const CONT_OF = {};
+const setCont = (name, codes) => codes.split(" ").forEach(c => { CONT_OF[c] = name; });
+setCont("Europe", "en fr de eng epo bel ces hrv dan nld fin fra deu hun ita lat lit mhr nob pol ron rmc rus srp ukr swe");
+setCont("Asia", "asm ben bfz bgc bhd bod cek cth czt hlt cmn ckb azb hne ilo ceb hil tgl ind guj hin kan kfx kor lao mal mar mya npi nme ory pan pes heb arb tur uig urd tam tel sin suz tha vie jpn");
+setCont("Africa", "ach twi amh bba beo bqc gax gaz ewe dop drs dwr gmv gof hau ibb ibo kik lin lug luo mkw nde nya nyn rif run sna som swh sus shr tbz tdx tod wol yal yor mdy");
+setCont("Americas", "es spa por cab cac cuk gub gun hat hch mam nch nhe nhw poh qub");
+setCont("Oceania", "bis chk haw hmo hui kbq kij kos kpg ksd meu mri mps msy pon rop rug ton tpi yap");
+
+// Bible list in Settings. Bundled Bibles show at once; the API's complete Bibles join when their list has loaded.
+async function loadBibleTree(slot, onPick) {
+  const wrap = el("section", "opt-group bible-tree");
+  wrap.append(el("h3", null, "Bible version"));
+  slot.replaceChildren(wrap);
+  const items = [];
+  const seen = new Set();
+  Object.keys(TRANSLATIONS).forEach(k => {
+    if (k.startsWith("api:")) return;
+    const t = TRANSLATIONS[k];
+    if (t.api) seen.add(t.api);
+    items.push({ key: k, label: t.label, lang: t.lang, langName: LANGS[t.lang] || t.lang });
   });
-  [...langs.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name))
-    .forEach(([k, v]) => langSel.append(new Option(v.name + " (" + v.items.length + ")", k)));
-  const current = (TRANSLATIONS[trKey] && TRANSLATIONS[trKey].lang) || "eng";
-  langSel.value = langs.has(current) ? current : "eng";
-  const fillVer = () => {
-    verSel.replaceChildren();
-    ((langs.get(langSel.value) || { items: [] }).items).forEach(x => verSel.append(new Option(x.name + (x.shortName ? " · " + x.shortName : ""), x.id)));
-  };
-  langSel.onchange = fillVer;
-  fillVer();
-  if (trKey.startsWith("api:")) verSel.value = trKey.slice(4);
-  use.onclick = () => {
-    const meta = list.find(x => x.id === verSel.value);
-    if (!meta) return;
-    registerApi(meta.id, meta);
-    use.disabled = true;
-    msg.textContent = "Loading " + meta.name + "…";
-    useTranslation("api:" + meta.id, err => {
-      use.disabled = false;
-      if (err) msg.textContent = err; else { msg.textContent = ""; render(); }
+  const draw = () => {
+    wrap.querySelectorAll(".folder").forEach(f => f.remove());
+    const curLang = (TRANSLATIONS[trKey] && TRANSLATIONS[trKey].lang) || "";
+    const curCont = CONT_OF[curLang] || (LANGS[curLang] ? "Europe" : "Other");
+    CONTINENTS.forEach(cont => {
+      const inCont = items.filter(i => (CONT_OF[i.lang] || "Other") === cont);
+      if (!inCont.length) return;
+      const contBox = el("details", "folder");
+      contBox.open = curCont === cont;
+      contBox.append(el("summary", null, cont + " (" + inCont.length + ")"));
+      const byLang = new Map();
+      inCont.forEach(i => { if (!byLang.has(i.lang)) byLang.set(i.lang, { name: i.langName, list: [] }); byLang.get(i.lang).list.push(i); });
+      [...byLang.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).forEach(([code, g]) => {
+        const langBox = el("details", "folder");
+        langBox.open = curLang === code;
+        langBox.append(el("summary", null, g.name + " (" + g.list.length + ")"),
+          optGroup("", g.list.map(i => [i.key, i.label]), trKey, onPick));
+        contBox.append(langBox);
+      });
+      wrap.append(contBox);
     });
   };
+  draw();
+  const note = el("p", "opt-note", "Loading the other Bibles…");
+  wrap.append(note);
+  try {
+    const list = await loadCatalogue();
+    list.forEach(meta => {
+      if (seen.has(meta.id)) return;
+      TRANSLATIONS["api:" + meta.id] = TRANSLATIONS["api:" + meta.id] || apiEntry(meta);
+      items.push({ key: "api:" + meta.id, label: meta.shortName || meta.name, lang: meta.language,
+        langName: meta.languageEnglishName || meta.languageName || meta.language });
+    });
+    note.textContent = "";
+    draw();
+  } catch (e) {
+    note.textContent = "Could not load the other Bibles. Check your connection.";
+  }
 }
 
 function useTranslation(key, done) {
@@ -2520,12 +2554,16 @@ function renderSettings(main) {
       optGroup("", keys.map(k => [k, TRANSLATIONS[k].label]), trKey, pickVersion));
     folders.append(folder);
   });
-  const moreSlot = el("div");
-  main.append(moreSlot);
-  loadMoreBibles(moreSlot);
-  const versions = el("section", "opt-group");
-  versions.append(el("h3", null, "Bible version"), folders);
-  main.append(versions);
+  const treeSlot = el("div");
+  main.append(treeSlot);
+  loadBibleTree(treeSlot, key => {
+    if (key.startsWith("api:")) {
+      const id = key.slice(4);
+      const meta = (catalogue || []).find(x => x.id === id);
+      if (meta) registerApi(id, meta);
+    }
+    useTranslation(key, err => { if (err) status.textContent = err; else render(); });
+  });
   const full = el("p", "opt-note", "Showing: " + trName() + ".");
   main.append(full, status);
   main.append(optGroup("Appearance",
