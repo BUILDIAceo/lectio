@@ -488,6 +488,23 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .folder[open] > summary { border-bottom: 1px solid var(--glass-edge, rgba(0,0,0,.12)); }
 .folder .opt-group { margin: 12px 14px 14px; }
 .folder .opt-group h3 { display: none; }
+/* Original words and commentary */
+.strongs { border-bottom: 1.5px dotted var(--gold); cursor: help; }
+.word-pop { width: min(300px, calc(100vw - 24px)); }
+.word-item + .word-item { border-top: 1px solid var(--glass-edge, rgba(0,0,0,.1)); margin-top: 10px; padding-top: 10px; }
+.word-code { font: 600 12px var(--sans); color: var(--muted); margin: 0; letter-spacing: .03em; }
+.word-lemma { font: 20px var(--serif); color: var(--ink); margin: 2px 0 0; }
+.word-gloss { font: 15px/1.45 var(--sans); color: var(--ink); margin: 2px 0 0; }
+.comm-study { margin-top: 16px; }
+.comm-sum { cursor: pointer; font: 600 16px var(--sans); color: var(--ink); list-style: none; }
+.comm-sum::-webkit-details-marker { display: none; }
+.comm-sum::after { content: "+"; float: right; color: var(--muted); }
+.comm-study[open] .comm-sum::after { content: "−"; }
+.comm-wrap { display: grid; gap: 12px; margin-top: 10px; }
+.comm-pick { max-width: 100%; }
+.comm-text { display: grid; gap: 12px; font: 16px/1.62 var(--serif); color: var(--ink); }
+.comm-verse { margin: 0; white-space: pre-line; }
+.comm-head-t { font: italic 600 17px var(--serif); color: var(--gold); margin: 6px 0 0; }
 /* Community */
 .uname-row { align-items: center; }
 .uname-row .field { flex: 1 1 200px; width: auto; margin: 0; }
@@ -986,15 +1003,22 @@ function applyHighlight(id, s, e, c) {
   saveHl();
 }
 
-function fillText(p, text, ranges) {
+function fillText(p, text, ranges, words) {
   p.replaceChildren();
-  let pos = 0;
-  for (const r of ranges || []) {
-    if (r.s > pos) p.append(document.createTextNode(text.slice(pos, r.s)));
-    p.append(el("mark", "hl " + r.c, text.slice(r.s, r.e)));
-    pos = r.e;
+  const n = text.length;
+  const hlAt = new Array(n).fill(null), wdAt = new Array(n).fill(null);
+  for (const r of ranges || []) for (let i = r.s; i < r.e && i < n; i++) hlAt[i] = r.c;
+  for (const w of words || []) for (let i = w.start; i < w.end && i < n; i++) wdAt[i] = w.codes.join(",") || null;
+  let i = 0;
+  while (i < n) {
+    let j = i + 1;
+    while (j < n && hlAt[j] === hlAt[i] && wdAt[j] === wdAt[i]) j++;
+    let node = document.createTextNode(text.slice(i, j));
+    if (wdAt[i]) { const sp = el("span", "strongs", text.slice(i, j)); sp.dataset.codes = wdAt[i]; node = sp; }
+    if (hlAt[i]) { const m = el("mark", "hl " + hlAt[i]); m.append(node); node = m; }
+    p.append(node);
+    i = j;
   }
-  if (pos < text.length) p.append(document.createTextNode(text.slice(pos)));
 }
 
 function offsetIn(root, node, off) {
@@ -1191,6 +1215,112 @@ function renderSide(show) {
   side.append(list);
 }
 
+/* ---------- Original words (Strong's numbers) and commentary, from the Free Use Bible API ---------- */
+// The word data is for the KJV text, so it shows when the KJV is the chosen Bible.
+const BOOK_CODES = ["GEN","EXO","LEV","NUM","DEU","JOS","JDG","RUT","1SA","2SA","1KI","2KI","1CH","2CH","EZR","NEH","EST","JOB","PSA","PRO","ECC","SNG","ISA","JER","LAM","EZK","DAN","HOS","JOL","AMO","OBA","JON","MIC","NAM","HAB","ZEP","HAG","ZEC","MAL","MAT","MRK","LUK","JHN","ACT","ROM","1CO","2CO","GAL","EPH","PHP","COL","1TH","2TH","1TI","2TI","TIT","PHM","HEB","JAS","1PE","2PE","1JN","2JN","3JN","JUD","REV"];
+const bookCode = b => BOOK_CODES[ORDER.indexOf(b)] || "";
+const wordsCache = {}; // "John 3" -> word data, or null while loading
+function ensureWords(b, c) {
+  const key = b + " " + c;
+  if (key in wordsCache) return;
+  wordsCache[key] = null;
+  fetch(API_BASE + "eng_kjv/" + bookCode(b) + "/" + c + ".words.simple.json")
+    .then(r => { if (!r.ok) throw new Error("words"); return r.json(); })
+    .then(j => { wordsCache[key] = j; if (view.tab === "bible" && view.book === b && view.chapter === c) render(); })
+    .catch(() => { wordsCache[key] = { verses: {} }; });
+}
+function wordsFor(b, c, n) {
+  const j = wordsCache[b + " " + c];
+  const list = j && j.verses && j.verses[String(n)];
+  return (list || []).map(w => ({ start: w.start, end: w.end, codes: w.strongs || [] }));
+}
+let wordPop = null;
+function showWord(span) {
+  const codes = (span.dataset.codes || "").split(",").filter(Boolean).slice(0, 3);
+  if (!wordPop) { wordPop = el("div", "glass pop word-pop"); wordPop.hidden = true; document.body.append(wordPop); }
+  const r = span.getBoundingClientRect();
+  wordPop.replaceChildren(el("p", "eyebrow", "Original word"), el("p", "opt-note", "Loading…"));
+  wordPop.hidden = false;
+  wordPop.style.left = Math.min(Math.max(12, r.left), innerWidth - 320) + "px";
+  wordPop.style.top = Math.min(r.bottom + 10, innerHeight - 160) + "px";
+  Promise.all(codes.map(code => fetch(API_BASE + "d/stepbible-lexicon/lexicon/" + code + ".json")
+    .then(res => res.json())
+    .then(j => ({ code, s: (j.entry && j.entry.senses && j.entry.senses[0]) || null }))
+    .catch(() => ({ code, s: null }))))
+    .then(items => {
+      const rows = items.map(({ code, s }) => {
+        const box = el("div", "word-item");
+        box.append(el("p", "word-code", code + (s && s.transliteration ? " · " + s.transliteration : "")));
+        if (s && s.lemma) box.append(el("p", "word-lemma", s.lemma));
+        box.append(el("p", "word-gloss", s && s.gloss ? s.gloss : "Could not load this word."));
+        return box;
+      });
+      wordPop.replaceChildren(el("p", "eyebrow", "Original word"), ...rows);
+    });
+}
+document.addEventListener("click", e => {
+  const span = e.target.closest && e.target.closest(".strongs");
+  if (!span) return;
+  e.stopPropagation(); // the word opens its own card, not the verse overview
+  showWord(span);
+}, true);
+document.addEventListener("pointerdown", e => {
+  if (wordPop && !wordPop.hidden && !wordPop.contains(e.target) && !(e.target.closest && e.target.closest(".strongs"))) wordPop.hidden = true;
+});
+
+// Commentary under the chapter: closed by default, remembers if you left it open.
+let commList = null;
+const commCache = {};
+let commOpen = store.get("lectio-comm-open", false);
+function renderCommentary(main) {
+  const card = el("details", "glass card comm-study");
+  card.open = commOpen;
+  card.append(el("summary", "comm-sum", "Commentary"));
+  const body = el("div", "comm-wrap");
+  card.append(body);
+  card.addEventListener("toggle", () => {
+    commOpen = card.open;
+    store.set("lectio-comm-open", commOpen);
+    if (card.open) loadComm(body, view.book, view.chapter);
+  });
+  if (commOpen) loadComm(body, view.book, view.chapter);
+  main.append(card);
+}
+async function loadComm(body, b, c) {
+  body.replaceChildren(el("p", "opt-note", "Loading…"));
+  try {
+    if (!commList) {
+      const j = await (await fetch(API_BASE + "available_commentaries.json")).json();
+      commList = (j.commentaries || []).filter(x => x.language === "eng").map(x => ({ id: x.id, name: x.name }));
+    }
+    const pick = store.get("lectio-commentary", "matthew-henry");
+    const sel = el("select", "field comm-pick");
+    sel.setAttribute("aria-label", "Commentary");
+    commList.forEach(x => sel.append(new Option(x.name, x.id)));
+    sel.value = commList.some(x => x.id === pick) ? pick : "matthew-henry";
+    sel.onchange = () => { store.set("lectio-commentary", sel.value); loadComm(body, b, c); };
+    const text = el("div", "comm-text");
+    body.replaceChildren(sel, text);
+    const key = sel.value + " " + b + " " + c;
+    if (!commCache[key]) {
+      const res = await fetch(API_BASE + "c/" + sel.value + "/" + bookCode(b) + "/" + c + ".json");
+      if (!res.ok) throw new Error("none");
+      commCache[key] = (await res.json()).chapter.content || [];
+    }
+    text.replaceChildren();
+    commCache[key].forEach(it => {
+      if (it.type === "verse") {
+        const p = el("p", "comm-verse");
+        p.append(el("b", null, "Verse " + it.number + "  "), document.createTextNode((it.content || []).filter(x => typeof x === "string").join(" ")));
+        text.append(p);
+      } else if (it.type === "heading" && it.text) text.append(el("p", "comm-head-t", it.text));
+    });
+    if (!text.children.length) text.append(el("p", "opt-note", "No commentary for this chapter."));
+  } catch (e) {
+    body.replaceChildren(el("p", "opt-note", "Commentary is not available for this passage."));
+  }
+}
+
 function verseEl(b, c, n, t) {
   const id = vid(b, c, n);
   const art = el("article", "verse");
@@ -1198,7 +1328,7 @@ function verseEl(b, c, n, t) {
   const p = el("p", "text");
   p.dataset.id = id;
   if (n === 1) p.classList.add("first");
-  fillText(p, t, hl[id]);
+  fillText(p, t, hl[id], trKey === "kjv" ? wordsFor(b, c, n) : null);
   p.tabIndex = 0;
   p.setAttribute("role", "button");
   p.title = "Tap for an overview";
@@ -1302,6 +1432,7 @@ if (canSpeak()) speechSynthesis.onvoiceschanged = () => { if (view.tab === "bibl
 
 let lastReaderKey = "";
 function renderBible(main, locked = false) {
+  if (trKey === "kjv") ensureWords(view.book, view.chapter);
   if (locked) {
     const banner = el("section", "glass card lock-card");
     banner.append(el("p", "eyebrow", "Locked"), el("h2", null, "Reach today's reading goal to unlock"),
@@ -1381,6 +1512,7 @@ function renderBible(main, locked = false) {
     list.append(node);
   });
   main.append(list);
+  renderCommentary(main);
 
   const i = POS.findIndex(p => p.book === view.book && p.ch === view.chapter);
   const prev = i > 0 ? POS[i - 1] : null;
