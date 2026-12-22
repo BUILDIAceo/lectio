@@ -65,6 +65,7 @@
   button:active { transform: scale(.97); }
   button:disabled { opacity: .55; cursor: default; }
   button.ghost { background: rgba(255,255,255,.7); color: var(--gold); box-shadow: none; }
+  a.back { font: 600 15px var(--sans); padding: 12px 22px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,255,255,.7); color: var(--gold); text-decoration: none; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .note { font: 14px var(--sans); color: var(--muted); margin: 10px 0 0; }
   .err { color: #b3261e; }
@@ -74,7 +75,7 @@
     :root:not([data-theme="light"]) { --ink: #f3e7cc; --muted: #d1ad65; --glass: rgba(38,29,14,.7); --rim: rgba(255,230,170,.16); --edge: rgba(233,178,74,.25); }
     body:not([data-theme="light"]) { background: radial-gradient(1100px 760px at 78% -10%, #3a2a0e, transparent 70%), linear-gradient(160deg, #15120d, #0d0b08); }
     .field { background: rgba(20,16,9,.9); color: #f3e7cc; }
-    button.ghost, .pill { background: rgba(255,255,255,.06); }
+    button.ghost, .pill, a.back { background: rgba(255,255,255,.06); }
     .num { background: linear-gradient(100deg, #f3d28a, #e9b24a 55%, #f3d28a); -webkit-background-clip: text; background-clip: text; }
   }
 </style>
@@ -86,6 +87,7 @@
     <span>Scripture <em>admin</em></span>
   </div>
   <div class="spacer"></div>
+  <a class="back" href="/">Back to Scripture</a>
   <span class="pill hidden" id="updated"></span>
   <button class="ghost hidden" id="refresh" type="button">Refresh</button>
   <button class="ghost hidden" id="out" type="button">Sign out</button>

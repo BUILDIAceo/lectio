@@ -488,6 +488,46 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .folder[open] > summary { border-bottom: 1px solid var(--glass-edge, rgba(0,0,0,.12)); }
 .folder .opt-group { margin: 12px 14px 14px; }
 .folder .opt-group h3 { display: none; }
+/* Community */
+.uname-row .field { flex: 1 1 200px; width: auto; margin: 0; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.comm-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.comm-hero h2 { margin: 2px 0 0; }
+.comm-row { display: flex; gap: 14px; align-items: flex-start; }
+.comm-grow { flex: 1; min-width: 0; }
+.comm-input { width: 100%; resize: none; font: 17px/1.55 var(--serif); min-height: 52px; box-sizing: border-box; }
+.comm-composer.reply .comm-input { font-size: 15.5px; }
+.comm-foot { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+.comm-count { font: 500 12.5px var(--sans); color: var(--muted); }
+.comm-hint { font: 500 12.5px var(--sans); color: var(--muted); margin-right: auto; opacity: .75; }
+.comm-send { display: inline-flex; align-items: center; gap: 6px; }
+.comm-send:disabled { opacity: .45; cursor: default; }
+.comm-err { margin: 6px 0 0; }
+.comm-err:empty { display: none; }
+.comm-tip { margin-top: 4px; justify-self: start; }
+.comm-feed { display: grid; gap: 14px; margin-top: 14px; }
+.comm-post { gap: 12px; }
+.comm-head { display: flex; align-items: center; gap: 12px; }
+.comm-who { display: grid; gap: 2px; line-height: 1.2; min-width: 0; }
+.comm-name { font: 600 15px var(--sans); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.comm-time { font: 500 12.5px var(--sans); color: var(--muted); }
+.comm-badge { font: 600 10.5px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--gold); background: rgba(247,210,122,.3); padding: 2px 8px; border-radius: 999px; }
+.comm-body { font: 18px/1.6 var(--serif); color: var(--ink); margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comm-actions { display: flex; gap: 6px; margin: -4px 0 -4px -10px; }
+.icon-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--muted); font: 500 13.5px var(--sans); padding: 7px 11px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+.icon-btn:hover, .icon-btn:focus-visible { background: rgba(247,210,122,.25); color: var(--ink); }
+.icon-btn:disabled { opacity: .5; cursor: default; }
+.comm-del { margin-left: auto; }
+.comm-thread { display: grid; gap: 12px; margin-left: 20px; padding-left: 16px; border-left: 2px solid rgba(181,122,31,.35); }
+.comm-reply { display: grid; gap: 6px; }
+.comm-reply .comm-body { font-size: 16px; padding-left: 42px; }
+.comm-more { justify-self: start; }
+.comm-empty { text-align: center; padding: 40px 20px; }
+.comm-skel { height: 132px; border-radius: 22px; background: linear-gradient(90deg, rgba(255,255,255,.3) 25%, rgba(255,255,255,.65) 50%, rgba(255,255,255,.3) 75%); background-size: 250% 100%; animation: shimmer 1.4s linear infinite; }
+.dark .comm-skel { background-image: linear-gradient(90deg, rgba(255,255,255,.03) 25%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.03) 75%); }
+.dark .comm-badge { background: rgba(247,210,122,.15); }
+.comm-new { animation: fadeUp .5s cubic-bezier(.22, 1, .36, 1) backwards; }
+@media (max-width: 420px) { .comm-thread { margin-left: 8px; padding-left: 12px; } .comm-reply .comm-body { padding-left: 0; } .comm-hint { display: none; } }
 .opt-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .opt { width: auto; font: 500 14px var(--sans); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass-strong); color: var(--ink); cursor: pointer; }
 .opt[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -653,27 +693,57 @@ async function setAvatarFile(file) {
   avatarCache[cloudUser.id] = url;
 }
 var avatarCache = {};
+var nameCache = {};
+var hasUsernames = true; // turns false if the database has no username column yet
+var isAdmin = false;
+const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
+const displayName = id => nameCache[id] ? "@" + nameCache[id] : "Reader " + String(id).slice(0, 4);
 // A round avatar: the picture if there is one, otherwise a gold initial.
 function avatarEl(userId, size = 36) {
   const wrap = el("span", "avatar");
   wrap.style.width = wrap.style.height = size + "px";
   const url = avatarCache[userId];
-  if (url) { const i = el("img"); i.src = url; i.alt = ""; wrap.append(i); }
-  else { wrap.textContent = String(userId).slice(0, 1).toUpperCase(); wrap.style.fontSize = Math.round(size * .42) + "px"; }
+  if (url) { const i = el("img"); i.src = url; i.alt = ""; i.loading = "lazy"; wrap.append(i); }
+  else { wrap.textContent = String(nameCache[userId] || userId).slice(0, 1).toUpperCase(); wrap.style.fontSize = Math.round(size * .42) + "px"; }
   return wrap;
 }
 async function loadAvatars(ids) {
   const want = [...new Set(ids)].filter(Boolean);
   if (!want.length) return;
   const client = await cloudLoad();
-  const { data } = await client.from("profiles").select("user_id,avatar_url").in("user_id", want);
-  (data || []).forEach(r => { if (r.avatar_url) avatarCache[r.user_id] = r.avatar_url; });
+  let res = await client.from("profiles").select(hasUsernames ? "user_id,avatar_url,username" : "user_id,avatar_url").in("user_id", want);
+  if (res.error && hasUsernames && /username/.test(res.error.message || "")) {
+    hasUsernames = false;
+    res = await client.from("profiles").select("user_id,avatar_url").in("user_id", want);
+  }
+  (res.data || []).forEach(r => { if (r.avatar_url) avatarCache[r.user_id] = r.avatar_url; if (r.username) nameCache[r.user_id] = r.username; });
+}
+async function setUsername(name) {
+  name = String(name || "").trim();
+  if (!USERNAME_RE.test(name)) throw new Error("Use 3 to 20 letters, numbers or underscores.");
+  const client = await cloudLoad();
+  const { error } = await client.from("profiles").upsert({ user_id: cloudUser.id, username: name, updated_at: new Date().toISOString() });
+  if (error) {
+    if (error.code === "23505") throw new Error("That username is taken. Try another.");
+    if (/username/.test(error.message || "")) { hasUsernames = false; throw new Error("Usernames aren't switched on in the database yet."); }
+    throw new Error("Could not save username: " + error.message);
+  }
+  nameCache[cloudUser.id] = name;
+}
+// Admin accounts can open the dashboard at /admin; the check is the same one the dashboard uses.
+async function checkAdmin() {
+  try { const client = await cloudLoad(); const { error } = await client.rpc("admin_stats"); isAdmin = !error; }
+  catch { isAdmin = false; }
+}
+async function afterSignIn() {
+  if (!cloudUser) return;
+  await Promise.all([loadAvatars([cloudUser.id]).catch(() => {}), checkAdmin()]);
 }
 
 // On launch: if this device was signed in before, quietly restore the session.
 if (Object.keys(localStorage).some(k => k.startsWith("sb-"))) {
   cloudLoad().then(c => c.auth.getSession()).then(({ data }) => {
-    if (data && data.session) { cloudUser = data.session.user; return cloudPullAll().then(() => render()); }
+    if (data && data.session) { cloudUser = data.session.user; return cloudPullAll().then(afterSignIn).then(() => render()); }
   }).catch(() => {});
 }
 // Emergency unlock: open the app with ?unlock on the end to turn the reading lock off.
@@ -1867,91 +1937,213 @@ function remindCard() {
   return card;
 }
 
-/* ---------- Community: anyone signed in can post and reply. Names are short anonymous ids. ---------- */
+/* ---------- Community: anyone signed in can post and reply. People show by username, or a short id. ---------- */
+function timeAgo(iso) {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  if (s < 604800) return Math.floor(s / 86400) + "d ago";
+  return new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
+}
+const ICON_PATHS = {
+  reply: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
+  send: "M12 19V5M6 11l6-6 6 6"
+};
+function icon(name, size = 16) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24");
+  s.setAttribute("width", String(size));
+  s.setAttribute("height", String(size));
+  s.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", ICON_PATHS[name]);
+  p.setAttribute("fill", "none");
+  p.setAttribute("stroke", "currentColor");
+  p.setAttribute("stroke-width", "2");
+  p.setAttribute("stroke-linecap", "round");
+  p.setAttribute("stroke-linejoin", "round");
+  s.append(p);
+  return s;
+}
+function iconBtn(name, label, cls = "") {
+  const b = el("button", "icon-btn " + cls);
+  b.type = "button";
+  b.append(icon(name), document.createTextNode(label));
+  return b;
+}
+// A box that grows with its text, with a character count, sending on Ctrl/Cmd+Enter.
+function composer(placeholder, onSend, rows = 3) {
+  const wrap = el("div", "comm-composer");
+  const box = el("textarea", "field comm-input");
+  box.rows = rows; box.maxLength = 1000; box.placeholder = placeholder;
+  const foot = el("div", "comm-foot");
+  const count = el("span", "comm-count", "0 / 1000");
+  const send = el("button", "btn comm-send");
+  send.type = "button";
+  send.append(icon("send", 16), document.createTextNode(rows > 2 ? "Post" : "Reply"));
+  send.disabled = true;
+  const err = el("p", "opt-note err comm-err");
+  box.addEventListener("input", () => {
+    count.textContent = box.value.length + " / 1000";
+    send.disabled = !box.value.trim();
+    box.style.height = "auto";
+    box.style.height = Math.min(box.scrollHeight, 320) + "px";
+  });
+  const go = async () => {
+    const body = box.value.trim();
+    if (!body || send.disabled) return;
+    send.disabled = true; err.textContent = "";
+    const e = await onSend(body);
+    if (e) { err.textContent = e; send.disabled = false; return; }
+    box.value = ""; count.textContent = "0 / 1000"; box.style.height = "";
+  };
+  send.onclick = go;
+  box.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
+  foot.append(count, el("span", "comm-hint", "Ctrl+Enter to send"), send);
+  wrap.append(box, foot, err);
+  wrap.focusBox = () => box.focus();
+  return wrap;
+}
+
 function renderCommunity(main) {
+  const hero = el("section", "glass card comm-hero");
+  const heroTop = el("div", "comm-hero-top");
+  const titles = el("div");
+  titles.append(el("p", "eyebrow", "Community"), el("h2", null, "Pray and read together"));
+  heroTop.append(titles);
+  hero.append(heroTop, el("p", "opt-note", "Share a prayer request, a verse that stayed with you, or a word of encouragement."));
   if (!cloudUser) {
-    const card = el("section", "glass card");
-    card.append(el("p", "eyebrow", "Community"), el("h2", null, "Sign in to join the conversation"),
-      el("p", "opt-note", "Create a free account to post and reply. Everyone signed in can see the posts."));
-    const go = el("button", "btn", "Create account or sign in"); go.type = "button"; go.style.justifySelf = "start";
+    const go = el("button", "btn", "Create account or sign in");
+    go.type = "button"; go.style.justifySelf = "start";
     go.onclick = () => setView({ tab: "settings" });
-    card.append(go);
-    main.append(card);
+    hero.append(go);
+    main.append(hero);
     return;
   }
-  const who = id => "Reader " + String(id).slice(0, 4);
-  const compose = el("section", "glass card");
-  const box = el("textarea", "field chat-input"); box.rows = 3; box.maxLength = 1000; box.placeholder = "Share a prayer, a question or encouragement";
-  const post = el("button", "btn", "Post"); post.type = "button"; post.style.justifySelf = "start";
-  const note = el("p", "opt-note", "");
-  post.onclick = async () => {
-    const body = box.value.trim();
-    if (!body) return;
-    post.disabled = true; note.textContent = "Posting…";
-    const client = await cloudLoad();
-    const { error } = await client.from("posts").insert({ user_id: cloudUser.id, body });
-    post.disabled = false;
-    if (error) { note.textContent = "Could not post: " + error.message; return; }
-    box.value = "";
-    render();
-  };
-  compose.append(el("p", "eyebrow", "Community"), box, post, note);
+  const refresh = iconBtn("refresh", "Refresh");
+  heroTop.append(refresh);
+  main.append(hero);
+
+  let client = null;
+  const me = cloudUser.id;
+  const compose = el("section", "glass card comm-compose");
+  const row = el("div", "comm-row");
+  const grow = el("div", "comm-grow");
+  grow.append(composer("What's on your heart today?", async body => {
+    const { error } = await client.from("posts").insert({ user_id: me, body });
+    if (error) return "Could not post: " + error.message;
+    loadPosts(true);
+  }));
+  row.append(avatarEl(me, 44), grow);
+  compose.append(row);
+  if (!nameCache[me]) {
+    const tip = el("button", "icon-btn comm-tip", "Pick a username in Settings so people know who you are →");
+    tip.type = "button";
+    tip.onclick = () => setView({ tab: "settings" });
+    compose.append(tip);
+  }
   main.append(compose);
-  const list = el("div", "posts");
-  main.append(list);
-  const loadPosts = async () => {
-    list.replaceChildren(el("p", "opt-note", "Loading…"));
-    const client = await cloudLoad();
-    const { data: top, error } = await client.from("posts").select("id,user_id,body,created_at").is("parent_id", null).order("created_at", { ascending: false }).limit(50);
-    if (error) { list.replaceChildren(el("p", "opt-note err", "Could not load posts: " + error.message)); return; }
-    const ids = (top || []).map(r => r.id);
-    await loadAvatars([...(top || []).map(r => r.user_id)]);
-    let replies = [];
-    if (ids.length) {
-      const r = await client.from("posts").select("id,parent_id,user_id,body,created_at").in("parent_id", ids).order("created_at", { ascending: true });
-      replies = r.data || [];
-      await loadAvatars(replies.map(x => x.user_id));
-    }
-    if (!top || !top.length) { list.replaceChildren(el("p", "opt-note", "No posts yet. Be the first to share.")); return; }
-    const render1 = (r, isReply) => {
-      const card = el("article", isReply ? "post reply" : "post glass card");
-      const meta = el("p", "opt-note post-meta", who(r.user_id) + " · " + new Date(r.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
-      const head = el("div", "post-head");
-      head.append(avatarEl(r.user_id, 36), meta);
-      const text = el("p", "post-body", r.body);
-      card.append(head, text);
-      const actions = el("div", "acct-row");
-      if (r.user_id === cloudUser.id) {
-        const del = el("button", "btn ghost", "Delete"); del.type = "button";
-        del.onclick = async () => { del.disabled = true; await client.from("posts").delete().eq("id", r.id); loadPosts(); };
-        actions.append(del);
-      }
-      if (!isReply) {
-        const rep = el("button", "btn ghost", "Reply"); rep.type = "button";
-        rep.onclick = () => {
-          if (card.querySelector(".reply-box")) return;
-          const rb = el("textarea", "field chat-input reply-box"); rb.rows = 2; rb.maxLength = 1000; rb.placeholder = "Write a reply";
-          const send = el("button", "btn", "Send reply"); send.type = "button";
-          send.onclick = async () => {
-            const body = rb.value.trim(); if (!body) return;
-            send.disabled = true;
-            const { error: e2 } = await client.from("posts").insert({ user_id: cloudUser.id, parent_id: r.id, body });
-            if (e2) { send.disabled = false; meta.textContent = "Could not reply. " + e2.message; return; }
-            loadPosts();
-          };
-          card.append(rb, send);
-        };
-        actions.append(rep);
-      }
-      card.append(actions);
-      return card;
-    };
-    list.replaceChildren(...top.flatMap(t => {
-      const block = [render1(t, false)];
-      replies.filter(x => x.parent_id === t.id).forEach(x => block.push(render1(x, true)));
-      return block;
-    }));
+
+  const feed = el("div", "comm-feed");
+  main.append(feed);
+
+  const person = (uid, size) => {
+    const head = el("div", "comm-head");
+    const who = el("div", "comm-who");
+    const name = el("span", "comm-name", displayName(uid));
+    if (uid === me) name.append(el("span", "comm-badge", "You"));
+    who.append(name);
+    head.append(avatarEl(uid, size), who);
+    return { head, who };
   };
+  const delBtn = (id, after) => {
+    const del = iconBtn("trash", "Delete", "comm-del");
+    del.onclick = async () => {
+      if (!confirm("Delete this? It can't be undone.")) return;
+      del.disabled = true;
+      const { error } = await client.from("posts").delete().eq("id", id);
+      if (error) { del.disabled = false; alert("Could not delete: " + error.message); return; }
+      after();
+    };
+    return del;
+  };
+  const replyEl = r => {
+    const node = el("div", "comm-reply");
+    const { head, who } = person(r.user_id, 30);
+    who.append(el("span", "comm-time", timeAgo(r.created_at)));
+    if (r.user_id === me) head.append(delBtn(r.id, () => loadPosts()));
+    node.append(head, el("p", "comm-body", r.body));
+    return node;
+  };
+  const postEl = (p, replies, fresh) => {
+    const card = el("article", "glass card comm-post" + (fresh ? " comm-new" : ""));
+    const { head, who } = person(p.user_id, 44);
+    who.append(el("span", "comm-time", timeAgo(p.created_at)));
+    if (p.user_id === me) head.append(delBtn(p.id, () => loadPosts()));
+    card.append(head, el("p", "comm-body", p.body));
+
+    const actions = el("div", "comm-actions");
+    const rep = iconBtn("reply", replies.length ? "Reply · " + replies.length : "Reply");
+    actions.append(rep);
+    card.append(actions);
+
+    const thread = el("div", "comm-thread");
+    const shown = replies.length > 3 ? replies.slice(-3) : replies;
+    if (replies.length > 3) {
+      const more = el("button", "icon-btn comm-more", "Show " + (replies.length - 3) + " earlier " + (replies.length - 3 === 1 ? "reply" : "replies"));
+      more.type = "button";
+      more.onclick = () => { more.remove(); thread.prepend(...replies.slice(0, -3).map(replyEl)); };
+      thread.append(more);
+    }
+    shown.forEach(r => thread.append(replyEl(r)));
+    if (replies.length) card.append(thread);
+
+    rep.onclick = () => {
+      if (card.querySelector(".comm-composer.reply")) return card.querySelector(".comm-composer.reply textarea").focus();
+      if (!thread.isConnected) card.append(thread);
+      const c = composer("Write a reply", async body => {
+        const { error } = await client.from("posts").insert({ user_id: me, parent_id: p.id, body });
+        if (error) return "Could not reply: " + error.message;
+        loadPosts();
+      }, 2);
+      c.classList.add("reply");
+      thread.append(c);
+      c.focusBox();
+    };
+    return card;
+  };
+
+  let firstLoad = true;
+  const loadPosts = async (freshTop = false) => {
+    if (firstLoad) feed.replaceChildren(...[0, 1, 2].map(() => el("div", "comm-skel")));
+    try {
+      client = client || await cloudLoad();
+      const { data: top, error } = await client.from("posts").select("id,user_id,body,created_at").is("parent_id", null).order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      const ids = (top || []).map(r => r.id);
+      let replies = [];
+      if (ids.length) {
+        const r = await client.from("posts").select("id,parent_id,user_id,body,created_at").in("parent_id", ids).order("created_at", { ascending: true });
+        if (r.error) throw r.error;
+        replies = r.data || [];
+      }
+      await loadAvatars([...(top || []).map(r => r.user_id), ...replies.map(r => r.user_id)]);
+      if (!top || !top.length) {
+        const empty = el("section", "glass card comm-empty");
+        empty.append(el("h2", null, "No posts yet"), el("p", "opt-note", "Be the first to share something with everyone."));
+        feed.replaceChildren(empty);
+      } else {
+        feed.replaceChildren(...top.map((p, i) => postEl(p, replies.filter(x => x.parent_id === p.id), freshTop && i === 0)));
+      }
+    } catch (e) {
+      feed.replaceChildren(el("p", "opt-note err", "Could not load posts: " + ((e && e.message) || "try again.")));
+    }
+    firstLoad = false;
+  };
+  refresh.onclick = () => { firstLoad = true; loadPosts(); };
   loadPosts();
 }
 
@@ -2045,14 +2237,14 @@ function renderSettings(main) {
       const client = await cloudLoad();
       const { data, error } = await client.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
       if (error) throw new Error(error.message);
-      cloudUser = data.user; cloudNote = "Signed in."; await cloudPullAll(); render();
+      cloudUser = data.user; cloudNote = "Signed in."; await cloudPullAll(); await afterSignIn(); render();
     }, signIn);
     const signUp = el("button", "btn ghost", "Create account"); signUp.type = "button";
     signUp.onclick = () => go(async () => {
       const client = await cloudLoad();
       const { data, error } = await client.auth.signUp({ email: email.value.trim(), password: pass.value });
       if (error) throw new Error(error.message);
-      if (data.session) { cloudUser = data.user; cloudNote = "Account created."; await cloudPullAll(); render(); }
+      if (data.session) { cloudUser = data.user; cloudNote = "Account created."; await cloudPullAll(); await afterSignIn(); render(); }
       else msg.textContent = "Check your email to confirm your account, then sign in.";
     }, signUp);
     row.append(signIn, signUp);
@@ -2060,12 +2252,12 @@ function renderSettings(main) {
   } else {
     const row = el("div", "acct-row");
     const sync = el("button", "btn", "Sync now"); sync.type = "button";
-    sync.onclick = async () => { msg.textContent = "Syncing…"; await cloudPullAll(); render(); };
+    sync.onclick = async () => { msg.textContent = "Syncing…"; await cloudPullAll(); await afterSignIn(); render(); };
     const out = el("button", "btn ghost", "Sign out"); out.type = "button";
     out.onclick = async () => {
       const client = await cloudLoad();
       await client.auth.signOut();
-      cloudUser = null; cloudNote = "Signed out. Settings stay on this device."; render();
+      cloudUser = null; isAdmin = false; cloudNote = "Signed out. Settings stay on this device."; render();
     };
     row.append(sync, out);
     const pic = el("div", "acct-row avatar-row");
@@ -2080,7 +2272,30 @@ function renderSettings(main) {
       catch (e) { msg.textContent = e.message; }
     };
     pic.append(change, pick);
-    acctBox.append(pic, row, msg);
+    const uname = el("div", "acct-row uname-row");
+    const ui = el("input", "field");
+    ui.placeholder = "Choose a username"; ui.maxLength = 20; ui.autocomplete = "username";
+    ui.setAttribute("aria-label", "Username");
+    ui.value = nameCache[cloudUser.id] || "";
+    const usave = el("button", "btn", nameCache[cloudUser.id] ? "Change username" : "Save username");
+    usave.type = "button";
+    usave.onclick = async () => {
+      usave.disabled = true; msg.textContent = "Saving…";
+      try { await setUsername(ui.value); msg.textContent = "Username saved: @" + nameCache[cloudUser.id]; }
+      catch (e) { msg.textContent = e.message; }
+      usave.disabled = false;
+    };
+    ui.addEventListener("keydown", e => { if (e.key === "Enter") usave.click(); });
+    uname.append(ui, usave);
+    acctBox.append(pic, uname, row);
+    if (isAdmin) {
+      const ar = el("div", "acct-row");
+      const a = el("a", "btn ghost", "Open admin dashboard");
+      a.href = "/admin";
+      ar.append(a);
+      acctBox.append(ar);
+    }
+    acctBox.append(msg);
   }
   acct.append(acctBox);
   main.append(acct);
