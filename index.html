@@ -1050,7 +1050,7 @@ function lockIcon() {
 
 function renderSubTabs() {
   const wrap = $("subtabs");
-  wrap.hidden = view.tab !== "bible" || gateLocked();
+  wrap.hidden = view.tab !== "bible";
   if (wrap.hidden) return;
   segmented(wrap, SUBS, view.sub, key => setView({ sub: key, book: subBooks(key)[0], chapter: 1 }));
 }
@@ -1066,7 +1066,7 @@ window.addEventListener("resize", () => {
 // One mini tab per book in the current section, e.g. Genesis to Malachi or Matthew to Revelation.
 function renderBookTabs() {
   const wrap = $("booktabs");
-  wrap.hidden = view.tab !== "bible" || gateLocked();
+  wrap.hidden = view.tab !== "bible";
   if (wrap.hidden) return;
   const books = subBooks(view.sub);
   segmented(wrap, books.map(b => [b, b]), view.book, b => setView({ book: b, chapter: 1 }));
@@ -1174,6 +1174,7 @@ function speakFrom(idx) {
     if (i >= vs.length) {
       const done = POS[idx];
       if (!progress[chKey(done.book, done.ch)]) toggleRead(done.book, done.ch);
+      if (gateLocked() && readMet()) return stopSpeech(); // goal met: stop and go pray
       if (idx + 1 < POS.length) return speakFrom(idx + 1);
       return stopSpeech();
     }
@@ -1205,7 +1206,7 @@ let lastReaderKey = "";
 function renderBible(main, locked = false) {
   if (locked) {
     const banner = el("section", "glass card lock-card");
-    banner.append(el("p", "eyebrow", "Locked"), el("h2", null, "Finish this chapter to unlock"),
+    banner.append(el("p", "eyebrow", "Locked"), el("h2", null, "Reach today's reading goal to unlock"),
       el("p", "opt-note", "The reading lock is on: " + goalText() + ". Read in the Bible and mark chapters as read, then pray to open the app."));
     main.append(banner);
   }
@@ -2009,7 +2010,7 @@ function renderSettings(main) {
   }
   const status = el("p", "opt-note");
   main.append(optGroup("Reading lock",
-    [["off", "Off"], ["on", "On: finish a chapter to unlock the app"]],
+    [["off", "Off"], ["on", "On"]],
     gateOn() ? "on" : "off",
     key => { store.set("lectio-gate", key === "on"); render(); }));
   const g = goal();
@@ -2185,7 +2186,7 @@ function render() {
   const switched = view.tab !== lastTab;
   main.classList.toggle("swap", switched);
   lastTab = view.tab;
-  const showSide = view.tab === "bible" && !gateLocked();
+  const showSide = view.tab === "bible";
   renderSide(showSide);
   if (view.tab === "bible") renderBible(main, gateLocked());
   else if (view.tab === "today") renderToday(main);
@@ -2491,6 +2492,10 @@ async function loadClaude() {
     if (window.claude && window.claude.use) askClaude = await window.claude.use("sample");
   } catch { askClaude = null; }
 }
+
+// If the app stays open past midnight, re-check the reading lock for the new day.
+let shownDay = todayStr();
+setInterval(() => { if (todayStr() !== shownDay) { shownDay = todayStr(); render(); } }, 60000);
 
 scheduleReminders();
 if (remind.morning.on || remind.evening.on) askNotifyOnFirstTap();
