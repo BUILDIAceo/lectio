@@ -10,15 +10,24 @@
   body { margin: 0; min-height: 100vh; font: 16px/1.5 Georgia, "Times New Roman", serif; color: var(--ink);
     background: radial-gradient(900px 600px at 80% 0%, #fff3cf, transparent 70%), linear-gradient(160deg, #fffdf6, #fbf1d8); }
   main { max-width: 980px; margin: 0 auto; padding: 28px 16px 60px; }
-  h1 { margin: 0 0 4px; font-size: 34px; font-style: italic; font-weight: 600; color: #5a3a00; }
+  h1 { margin: 0 0 4px; font-size: 44px; font-style: italic; font-weight: 700; color: #4a2e00; letter-spacing: -.01em; }
+  h1 em { font-weight: 600; background: linear-gradient(100deg, #9a6418 0%, #f3c75a 40%, #9a6418 60%, #f3c75a 100%) 0 0 / 260% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 6s linear infinite; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  body::before { content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none; opacity: .18;
+    background: repeating-conic-gradient(from 0deg at 50% 0%, rgba(243,199,90,.9) 0deg 4deg, rgba(243,199,90,0) 4deg 18deg); filter: blur(8px); }
+  body { position: relative; }
   .sub { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
-  .card { background: var(--card); border: 1px solid var(--edge); border-radius: 20px; padding: 18px 20px; backdrop-filter: blur(10px); box-shadow: 0 20px 40px -24px rgba(120,80,20,.35); }
+  .card { background: var(--card); border: 1px solid rgba(255,255,255,.8); border-radius: 22px; padding: 18px 20px; backdrop-filter: blur(14px); box-shadow: 0 30px 60px -28px rgba(120,80,20,.4), inset 0 1px 0 rgba(255,255,255,.9); }
+  .num { background: linear-gradient(100deg, #7a4a00, #c08a2b 60%, #7a4a00); -webkit-background-clip: text; background-clip: text; color: transparent; font-style: italic; }
+  .eyebrow { font-size: 12px; letter-spacing: .32em; text-transform: uppercase; color: var(--muted); }
   .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-bottom: 18px; }
   .num { font-size: 40px; font-weight: 600; color: #5a3a00; line-height: 1.1; }
   .lab { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
   input { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--edge); background: #fffdf6; color: var(--ink); min-width: 220px; }
-  button { font: inherit; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--gold); background: var(--gold); color: #fffdf6; cursor: pointer; }
+  button { font: inherit; padding: 10px 20px; border-radius: 999px; border: 1px solid var(--gold); background: linear-gradient(180deg, #c08a2b, #9a6418); color: #fffdf6; cursor: pointer; box-shadow: 0 10px 20px -10px rgba(154,100,24,.6), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .15s; }
+  button:active { transform: scale(.97); }
   button.ghost { background: transparent; color: var(--gold); }
   button:disabled { opacity: .55; cursor: default; }
   .note { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
@@ -29,12 +38,12 @@
   .hidden { display: none !important; }
   .charts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
   .bars { display: flex; align-items: flex-end; gap: 4px; height: 160px; margin-top: 12px; }
-  .bars div { flex: 1; min-width: 4px; background: linear-gradient(#f3c75a, #b07a1f); border-radius: 6px 6px 2px 2px; position: relative; }
+  .bars div { flex: 1; min-width: 4px; background: linear-gradient(#f7d27a, #b57a1f); border-radius: 8px 8px 3px 3px; position: relative; box-shadow: 0 0 14px -4px rgba(243,199,90,.8); }
   .bars div:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #3b2600; color: #fffdf6; font-size: 12px; padding: 4px 8px; border-radius: 8px; white-space: nowrap; margin-bottom: 4px; }
   .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
   .hbar { display: grid; grid-template-columns: 110px 1fr 60px; gap: 10px; align-items: center; margin: 8px 0; font-size: 14px; }
   .hbar .track { background: rgba(176,122,31,.14); border-radius: 999px; height: 12px; overflow: hidden; }
-  .hbar .fill { height: 100%; background: linear-gradient(90deg, #b07a1f, #f3c75a); border-radius: 999px; }
+  .hbar .fill { height: 100%; background: linear-gradient(90deg, #b57a1f, #f7d27a); border-radius: 999px; box-shadow: 0 0 12px -2px rgba(243,199,90,.8); }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) { --ink: #f1e6cf; --muted: #c9a964; --card: rgba(40,30,15,.6); --edge: rgba(233,178,74,.25); }
     body:not([data-theme="light"]) { background: radial-gradient(900px 600px at 80% 0%, #3a2a0e, transparent 70%), linear-gradient(160deg, #15120d, #0d0b08); }
@@ -45,7 +54,7 @@
 </head>
 <body>
 <main>
-  <h1>Scripture admin</h1>
+  <h1>Scripture <em>admin</em></h1>
   <p class="sub">App numbers only. No emails, notes, highlights or chats are shown here.</p>
 
   <section class="card" id="login">
@@ -68,9 +77,9 @@
     <p class="note err" id="dashErr"></p>
     <div class="grid" id="cards"></div>
     <div class="charts">
-      <div class="card"><div class="lab" style="margin-top:0">Sign-ups, last 30 days</div><div id="chartSignups"></div></div>
-      <div class="card"><div class="lab" style="margin-top:0">Saved changes, last 14 days</div><div id="chartChanges"></div></div>
-      <div class="card"><div class="lab" style="margin-top:0">Stored data by kind</div><div id="chartKinds"></div></div>
+      <div class="card"><div class="lab eyebrow" style="margin-top:0">Sign-ups, last 30 days</div><div id="chartSignups"></div></div>
+      <div class="card"><div class="lab eyebrow" style="margin-top:0">Saved changes, last 14 days</div><div id="chartChanges"></div></div>
+      <div class="card"><div class="lab eyebrow" style="margin-top:0">Stored data by kind</div><div id="chartKinds"></div></div>
     </div>
   </section>
 </main>
