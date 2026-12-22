@@ -1265,6 +1265,16 @@ function verseOfDay() {
 }
 
 function renderToday(main) {
+  if (!cloudUser) {
+    const card = el("section", "glass card");
+    card.append(el("p", "eyebrow", "Account"), el("h2", null, "Keep your place on every device"),
+      el("p", "opt-note", "Create a free account to sync your settings, progress and highlights. You can still use the app without one."));
+    const go = el("button", "btn", "Create account or sign in"); go.type = "button";
+    go.style.justifySelf = "start";
+    go.onclick = () => setView({ tab: "settings" });
+    card.append(go);
+    main.append(card);
+  }
   if (chats.length) {
     const card = el("section", "glass card");
     card.append(el("p", "eyebrow", "Conversations"), el("h2", null, chats.length + " saved " + (chats.length === 1 ? "chat" : "chats")));
