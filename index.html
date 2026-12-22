@@ -832,6 +832,16 @@ function applySettings() {
   if (cvdChoice !== "standard") b.classList.add("cvd-" + cvdChoice);
   b.style.setProperty("--cvd-k", String(cvdStrength / 100));
 }
+// Bibles from the API are registered as "api:<id>". They are remembered on this device, so a saved choice survives a reload.
+var apiMeta = store.get("lectio-api-meta", {});
+function registerApi(id, meta) {
+  apiMeta[id] = meta;
+  store.set("lectio-api-meta", apiMeta);
+  TRANSLATIONS["api:" + id] = { label: meta.shortName || id, full: meta.name || id, file: null, api: id,
+    global: "__API_" + id.replace(/[^A-Za-z0-9]/g, "_").toUpperCase() + "__", lang: meta.language || "eng",
+    dir: meta.textDirection === "rtl" ? "rtl" : "ltr" };
+}
+Object.keys(apiMeta).forEach(id => registerApi(id, apiMeta[id]));
 if (!TRANSLATIONS[trKey]) trKey = "kjv";
 const trName = () => TRANSLATIONS[trKey].full;
 
@@ -864,12 +874,83 @@ async function loadApiTranslation(id) {
     if (!res.ok) throw new Error("Could not download this translation.");
     if (cache) cache.put(url, res.clone());
   }
+  // Keep the three most recent Bibles on the device; older ones are removed from the cache.
+  const used = store.get("lectio-api-cached", []).filter(x => x !== id).concat(id);
+  while (used.length > 3) { const old = used.shift(); if (cache) cache.delete(API_BASE + old + "/complete.simple.json"); }
+  store.set("lectio-api-cached", used);
   const j = await res.json();
   // Only the 66 books of the Protestant Bible (order 1 to 66); apocrypha are left out.
   // Book names are taken from the app's own list, so the same books always match (some APIs use "Yochanan" for John).
   const names = window.__KJV__.map(b => b.name);
   return j.books.filter(b => b.order <= 66).sort((a, b) => a.order - b.order).map((b, i) => ({ name: names[i], chapters: b.chapters.map(c => (c.chapter.content || []).filter(x => x.type === "verse").map(x => x.text)) }));
 }
+// The list of complete Bibles (271 of the 1,530), downloaded once and kept.
+let catalogue = null;
+async function loadCatalogue() {
+  if (catalogue) return catalogue;
+  // Only the fields the picker uses are kept, so the saved copy is small. The full list is 1.3 MB.
+  const url = API_BASE + "available_translations.json";
+  const trimUrl = "scripture-catalogue-trimmed";
+  const cache = "caches" in window ? await caches.open("scripture-bible-api") : null;
+  let res = cache ? await cache.match(trimUrl) : null;
+  if (!res) {
+    const full = await fetch(url);
+    if (!full.ok) throw new Error("catalogue");
+    const j = await full.json();
+    const trimmed = (j.translations || [])
+      .filter(x => x.numberOfBooks === 66 && (x.availableFormats || []).includes("json"))
+      .map(x => ({ id: x.id, name: x.name, shortName: x.shortName, language: x.language,
+        languageName: x.languageName, languageEnglishName: x.languageEnglishName, textDirection: x.textDirection, numberOfBooks: x.numberOfBooks, availableFormats: ["json"] }));
+    res = new Response(JSON.stringify({ translations: trimmed }), { headers: { "content-type": "application/json" } });
+    if (cache) cache.put(trimUrl, res.clone());
+  }
+  const j = await res.json();
+  catalogue = j.translations;
+  return catalogue;
+}
+// Language and Bible pickers. A Bible downloads only when you choose it.
+async function loadMoreBibles(slot) {
+  const box = el("section", "opt-group more-bibles");
+  box.append(el("h3", null, "More Bibles, in any language"));
+  box.append(el("p", "opt-note", "Pick a language, then a Bible. Each one downloads the first time you use it (about 8 MB), and the three most recent stay on this device."));
+  const langSel = el("select", "field"); langSel.setAttribute("aria-label", "Language");
+  const verSel = el("select", "field"); verSel.setAttribute("aria-label", "Bible");
+  const use = el("button", "btn", "Use this Bible"); use.type = "button";
+  const msg = el("p", "opt-note");
+  box.append(langSel, verSel, use, msg);
+  slot.replaceChildren(box);
+  let list;
+  try { list = await loadCatalogue(); }
+  catch (e) { langSel.replaceChildren(new Option("Could not load the list. Check your connection.", "")); return; }
+  const langs = new Map();
+  list.forEach(x => {
+    if (!langs.has(x.language)) langs.set(x.language, { name: x.languageEnglishName || x.languageName || x.language, items: [] });
+    langs.get(x.language).items.push(x);
+  });
+  [...langs.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name))
+    .forEach(([k, v]) => langSel.append(new Option(v.name + " (" + v.items.length + ")", k)));
+  const current = (TRANSLATIONS[trKey] && TRANSLATIONS[trKey].lang) || "eng";
+  langSel.value = langs.has(current) ? current : "eng";
+  const fillVer = () => {
+    verSel.replaceChildren();
+    ((langs.get(langSel.value) || { items: [] }).items).forEach(x => verSel.append(new Option(x.name + (x.shortName ? " · " + x.shortName : ""), x.id)));
+  };
+  langSel.onchange = fillVer;
+  fillVer();
+  if (trKey.startsWith("api:")) verSel.value = trKey.slice(4);
+  use.onclick = () => {
+    const meta = list.find(x => x.id === verSel.value);
+    if (!meta) return;
+    registerApi(meta.id, meta);
+    use.disabled = true;
+    msg.textContent = "Loading " + meta.name + "…";
+    useTranslation("api:" + meta.id, err => {
+      use.disabled = false;
+      if (err) msg.textContent = err; else { msg.textContent = ""; render(); }
+    });
+  };
+}
+
 function useTranslation(key, done) {
   const t = TRANSLATIONS[key];
   if (!t) return;
@@ -2439,6 +2520,9 @@ function renderSettings(main) {
       optGroup("", keys.map(k => [k, TRANSLATIONS[k].label]), trKey, pickVersion));
     folders.append(folder);
   });
+  const moreSlot = el("div");
+  main.append(moreSlot);
+  loadMoreBibles(moreSlot);
   const versions = el("section", "opt-group");
   versions.append(el("h3", null, "Bible version"), folders);
   main.append(versions);
@@ -2514,6 +2598,7 @@ function renderMarks(main) {
 }
 
 function render() {
+  { const m = $("main"); if (m) m.dir = (TRANSLATIONS[trKey] && TRANSLATIONS[trKey].dir) || "ltr"; }
   // While locked, the app stays on the reading goal, or on Pray once the reading is done.
   if (gateLocked()) {
     const want = readMet() ? "pray" : "bible";
