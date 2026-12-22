@@ -489,45 +489,41 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .folder .opt-group { margin: 12px 14px 14px; }
 .folder .opt-group h3 { display: none; }
 /* Community */
+.uname-row { align-items: center; }
 .uname-row .field { flex: 1 1 200px; width: auto; margin: 0; }
 a.btn { text-decoration: none; display: inline-flex; align-items: center; }
-.comm-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.comm-hero h2 { margin: 2px 0 0; }
-.comm-row { display: flex; gap: 14px; align-items: flex-start; }
-.comm-grow { flex: 1; min-width: 0; }
-.comm-input { width: 100%; resize: none; font: 17px/1.55 var(--serif); min-height: 52px; box-sizing: border-box; }
-.comm-composer.reply .comm-input { font-size: 15.5px; }
-.comm-foot { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
-.comm-count { font: 500 12.5px var(--sans); color: var(--muted); }
-.comm-hint { font: 500 12.5px var(--sans); color: var(--muted); margin-right: auto; opacity: .75; }
-.comm-send { display: inline-flex; align-items: center; gap: 6px; }
-.comm-send:disabled { opacity: .45; cursor: default; }
-.comm-err { margin: 6px 0 0; }
+.comm-compose { padding: 14px 16px; }
+.comm-item { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.comm-box { min-width: 0; }
+.comm-line { display: flex; align-items: flex-end; gap: 8px; border: 1.5px solid rgba(154,100,24,.35); border-radius: 22px; padding: 4px 4px 4px 14px; background: rgba(255,255,255,.55); transition: border-color .2s, box-shadow .2s; }
+.dark .comm-line { background: rgba(255,255,255,.04); border-color: rgba(247,210,122,.3); }
+.comm-line:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(243,199,90,.25); }
+.comm-input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; resize: none; color: var(--ink); font: 16px/1.5 var(--serif); padding: 7px 0; margin: 0; overflow-y: auto; }
+.comm-send { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: #fffdf6; background: linear-gradient(180deg, #c08a2b, #9a6418); transition: opacity .2s, transform .15s; }
+.comm-send:active { transform: scale(.94); }
+.comm-send:disabled { opacity: .35; cursor: default; }
+.comm-err { font: 13px var(--sans); color: #b3261e; margin: 6px 0 0; }
 .comm-err:empty { display: none; }
-.comm-tip { margin-top: 4px; justify-self: start; }
-.comm-feed { display: grid; gap: 14px; margin-top: 14px; }
-.comm-post { gap: 12px; }
-.comm-head { display: flex; align-items: center; gap: 12px; }
-.comm-who { display: grid; gap: 2px; line-height: 1.2; min-width: 0; }
-.comm-name { font: 600 15px var(--sans); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
-.comm-time { font: 500 12.5px var(--sans); color: var(--muted); }
-.comm-badge { font: 600 10.5px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--gold); background: rgba(247,210,122,.3); padding: 2px 8px; border-radius: 999px; }
-.comm-body { font: 18px/1.6 var(--serif); color: var(--ink); margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.comm-actions { display: flex; gap: 6px; margin: -4px 0 -4px -10px; }
-.icon-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--muted); font: 500 13.5px var(--sans); padding: 7px 11px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+.comm-feed { margin-top: 14px; padding: 6px 18px; display: block; }
+.comm-feed > .comm-post { padding: 16px 0; }
+.comm-feed > .comm-post + .comm-post { border-top: 1px solid var(--glass-edge, rgba(0,0,0,.1)); }
+.comm-main { min-width: 0; }
+.comm-top { display: flex; align-items: baseline; gap: 8px; min-height: 24px; }
+.comm-name { font: 600 15px var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.comm-time { font: 13px var(--sans); color: var(--muted); }
+.comm-body { font: 16.5px/1.55 var(--serif); color: var(--ink); margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.icon-btn { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; color: var(--muted); font: 500 13px var(--sans); padding: 5px 8px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
 .icon-btn:hover, .icon-btn:focus-visible { background: rgba(247,210,122,.25); color: var(--ink); }
 .icon-btn:disabled { opacity: .5; cursor: default; }
-.comm-del { margin-left: auto; }
-.comm-thread { display: grid; gap: 12px; margin-left: 20px; padding-left: 16px; border-left: 2px solid rgba(181,122,31,.35); }
-.comm-reply { display: grid; gap: 6px; }
-.comm-reply .comm-body { font-size: 16px; padding-left: 42px; }
-.comm-more { justify-self: start; }
-.comm-empty { text-align: center; padding: 40px 20px; }
-.comm-skel { height: 132px; border-radius: 22px; background: linear-gradient(90deg, rgba(255,255,255,.3) 25%, rgba(255,255,255,.65) 50%, rgba(255,255,255,.3) 75%); background-size: 250% 100%; animation: shimmer 1.4s linear infinite; }
-.dark .comm-skel { background-image: linear-gradient(90deg, rgba(255,255,255,.03) 25%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.03) 75%); }
-.dark .comm-badge { background: rgba(247,210,122,.15); }
-.comm-new { animation: fadeUp .5s cubic-bezier(.22, 1, .36, 1) backwards; }
-@media (max-width: 420px) { .comm-thread { margin-left: 8px; padding-left: 12px; } .comm-reply .comm-body { padding-left: 0; } .comm-hint { display: none; } }
+.comm-reply-btn { margin: 6px 0 0 -8px; }
+.comm-del { margin-left: auto; align-self: center; padding: 5px; opacity: .55; }
+.comm-del:hover, .comm-del:focus-visible { opacity: 1; color: #b3261e; }
+.comm-thread { display: grid; gap: 12px; }
+.comm-thread:not(:empty) { margin-top: 10px; }
+.comm-thread .comm-body { font-size: 15.5px; }
+.comm-more { justify-self: start; background: none; border: 0; padding: 0; font: 600 13px var(--sans); color: var(--gold); cursor: pointer; }
+.comm-more:hover { text-decoration: underline; }
+.comm-post .avatar, .comm-compose .avatar { margin-top: 2px; }
 .opt-grid { display: flex; flex-wrap: wrap; gap: 8px; }
 .opt { width: auto; font: 500 14px var(--sans); padding: 8px 14px; border-radius: 999px; border: 1px solid var(--glass-edge); background: var(--glass-strong); color: var(--ink); cursor: pointer; }
 .opt[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -1940,16 +1936,15 @@ function remindCard() {
 /* ---------- Community: anyone signed in can post and reply. People show by username, or a short id. ---------- */
 function timeAgo(iso) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return "just now";
-  if (s < 3600) return Math.floor(s / 60) + "m ago";
-  if (s < 86400) return Math.floor(s / 3600) + "h ago";
-  if (s < 604800) return Math.floor(s / 86400) + "d ago";
+  if (s < 60) return "now";
+  if (s < 3600) return Math.floor(s / 60) + "m";
+  if (s < 86400) return Math.floor(s / 3600) + "h";
+  if (s < 604800) return Math.floor(s / 86400) + "d";
   return new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
 }
 const ICON_PATHS = {
   reply: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v5",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
-  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
   send: "M12 19V5M6 11l6-6 6 6"
 };
 function icon(name, size = 16) {
@@ -1971,154 +1966,126 @@ function icon(name, size = 16) {
 function iconBtn(name, label, cls = "") {
   const b = el("button", "icon-btn " + cls);
   b.type = "button";
-  b.append(icon(name), document.createTextNode(label));
+  b.setAttribute("aria-label", label);
+  b.append(icon(name, 15));
+  if (label) b.append(el("span", null, label));
   return b;
 }
-// A box that grows with its text, with a character count, sending on Ctrl/Cmd+Enter.
-function composer(placeholder, onSend, rows = 3) {
-  const wrap = el("div", "comm-composer");
-  const box = el("textarea", "field comm-input");
-  box.rows = rows; box.maxLength = 1000; box.placeholder = placeholder;
-  const foot = el("div", "comm-foot");
-  const count = el("span", "comm-count", "0 / 1000");
-  const send = el("button", "btn comm-send");
+// One line that grows as you type, with a round send button. Ctrl/Cmd+Enter or the button sends.
+function composer(label, onSend) {
+  const wrap = el("div", "comm-box");
+  const box = el("textarea", "comm-input");
+  box.rows = 1; box.maxLength = 1000;
+  box.setAttribute("aria-label", label);
+  const send = el("button", "comm-send");
   send.type = "button";
-  send.append(icon("send", 16), document.createTextNode(rows > 2 ? "Post" : "Reply"));
+  send.setAttribute("aria-label", label);
+  send.append(icon("send", 18));
   send.disabled = true;
-  const err = el("p", "opt-note err comm-err");
-  box.addEventListener("input", () => {
-    count.textContent = box.value.length + " / 1000";
-    send.disabled = !box.value.trim();
-    box.style.height = "auto";
-    box.style.height = Math.min(box.scrollHeight, 320) + "px";
-  });
+  const err = el("p", "comm-err");
+  const fit = () => { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 260) + "px"; };
+  box.addEventListener("input", () => { send.disabled = !box.value.trim(); fit(); });
   const go = async () => {
     const body = box.value.trim();
     if (!body || send.disabled) return;
     send.disabled = true; err.textContent = "";
     const e = await onSend(body);
     if (e) { err.textContent = e; send.disabled = false; return; }
-    box.value = ""; count.textContent = "0 / 1000"; box.style.height = "";
+    box.value = ""; fit();
   };
   send.onclick = go;
   box.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
-  foot.append(count, el("span", "comm-hint", "Ctrl+Enter to send"), send);
-  wrap.append(box, foot, err);
+  const line = el("div", "comm-line");
+  line.append(box, send);
+  wrap.append(line, err);
   wrap.focusBox = () => box.focus();
   return wrap;
 }
 
 function renderCommunity(main) {
-  const hero = el("section", "glass card comm-hero");
-  const heroTop = el("div", "comm-hero-top");
-  const titles = el("div");
-  titles.append(el("p", "eyebrow", "Community"), el("h2", null, "Pray and read together"));
-  heroTop.append(titles);
-  hero.append(heroTop, el("p", "opt-note", "Share a prayer request, a verse that stayed with you, or a word of encouragement."));
+  main.append(el("h2", "section", "Community"));
   if (!cloudUser) {
-    const go = el("button", "btn", "Create account or sign in");
+    const card = el("section", "glass card");
+    card.append(el("p", "opt-note", "Sign in to post and reply."));
+    const go = el("button", "btn", "Sign in");
     go.type = "button"; go.style.justifySelf = "start";
     go.onclick = () => setView({ tab: "settings" });
-    hero.append(go);
-    main.append(hero);
+    card.append(go);
+    main.append(card);
     return;
   }
-  const refresh = iconBtn("refresh", "Refresh");
-  heroTop.append(refresh);
-  main.append(hero);
-
   let client = null;
   const me = cloudUser.id;
+
   const compose = el("section", "glass card comm-compose");
-  const row = el("div", "comm-row");
-  const grow = el("div", "comm-grow");
-  grow.append(composer("What's on your heart today?", async body => {
+  const row = el("div", "comm-item");
+  row.append(avatarEl(me, 40), composer("Post", async body => {
     const { error } = await client.from("posts").insert({ user_id: me, body });
     if (error) return "Could not post: " + error.message;
-    loadPosts(true);
+    loadPosts();
   }));
-  row.append(avatarEl(me, 44), grow);
   compose.append(row);
-  if (!nameCache[me]) {
-    const tip = el("button", "icon-btn comm-tip", "Pick a username in Settings so people know who you are →");
-    tip.type = "button";
-    tip.onclick = () => setView({ tab: "settings" });
-    compose.append(tip);
-  }
   main.append(compose);
 
-  const feed = el("div", "comm-feed");
+  const feed = el("section", "glass card comm-feed");
+  feed.hidden = true;
   main.append(feed);
 
-  const person = (uid, size) => {
-    const head = el("div", "comm-head");
-    const who = el("div", "comm-who");
-    const name = el("span", "comm-name", displayName(uid));
-    if (uid === me) name.append(el("span", "comm-badge", "You"));
-    who.append(name);
-    head.append(avatarEl(uid, size), who);
-    return { head, who };
-  };
-  const delBtn = (id, after) => {
-    const del = iconBtn("trash", "Delete", "comm-del");
+  const delBtn = id => {
+    const del = iconBtn("trash", "", "comm-del");
+    del.setAttribute("aria-label", "Delete");
+    del.title = "Delete";
     del.onclick = async () => {
       if (!confirm("Delete this? It can't be undone.")) return;
       del.disabled = true;
       const { error } = await client.from("posts").delete().eq("id", id);
       if (error) { del.disabled = false; alert("Could not delete: " + error.message); return; }
-      after();
+      loadPosts();
     };
     return del;
   };
-  const replyEl = r => {
-    const node = el("div", "comm-reply");
-    const { head, who } = person(r.user_id, 30);
-    who.append(el("span", "comm-time", timeAgo(r.created_at)));
-    if (r.user_id === me) head.append(delBtn(r.id, () => loadPosts()));
-    node.append(head, el("p", "comm-body", r.body));
-    return node;
+  // One message: picture on the left; name, time and text on the right.
+  const item = (r, size) => {
+    const node = el("div", "comm-item");
+    const body = el("div", "comm-main");
+    const top = el("div", "comm-top");
+    const name = el("span", "comm-name", displayName(r.user_id));
+    top.append(name, el("span", "comm-time", timeAgo(r.created_at)));
+    if (r.user_id === me) top.append(delBtn(r.id));
+    body.append(top, el("p", "comm-body", r.body));
+    node.append(avatarEl(r.user_id, size), body);
+    return { node, body };
   };
-  const postEl = (p, replies, fresh) => {
-    const card = el("article", "glass card comm-post" + (fresh ? " comm-new" : ""));
-    const { head, who } = person(p.user_id, 44);
-    who.append(el("span", "comm-time", timeAgo(p.created_at)));
-    if (p.user_id === me) head.append(delBtn(p.id, () => loadPosts()));
-    card.append(head, el("p", "comm-body", p.body));
-
-    const actions = el("div", "comm-actions");
-    const rep = iconBtn("reply", replies.length ? "Reply · " + replies.length : "Reply");
-    actions.append(rep);
-    card.append(actions);
-
+  const postEl = (p, replies) => {
+    const { node, body } = item(p, 40);
+    node.classList.add("comm-post");
+    const rep = iconBtn("reply", replies.length ? String(replies.length) : "Reply", "comm-reply-btn");
+    body.append(rep);
     const thread = el("div", "comm-thread");
     const shown = replies.length > 3 ? replies.slice(-3) : replies;
     if (replies.length > 3) {
-      const more = el("button", "icon-btn comm-more", "Show " + (replies.length - 3) + " earlier " + (replies.length - 3 === 1 ? "reply" : "replies"));
+      const more = el("button", "comm-more", "View " + (replies.length - 3) + " more");
       more.type = "button";
-      more.onclick = () => { more.remove(); thread.prepend(...replies.slice(0, -3).map(replyEl)); };
+      more.onclick = () => { more.remove(); thread.prepend(...replies.slice(0, -3).map(r => item(r, 28).node)); };
       thread.append(more);
     }
-    shown.forEach(r => thread.append(replyEl(r)));
-    if (replies.length) card.append(thread);
-
+    shown.forEach(r => thread.append(item(r, 28).node));
+    body.append(thread);
     rep.onclick = () => {
-      if (card.querySelector(".comm-composer.reply")) return card.querySelector(".comm-composer.reply textarea").focus();
-      if (!thread.isConnected) card.append(thread);
-      const c = composer("Write a reply", async body => {
-        const { error } = await client.from("posts").insert({ user_id: me, parent_id: p.id, body });
+      const open = thread.querySelector(".comm-box");
+      if (open) return open.focusBox();
+      const c = composer("Reply", async text => {
+        const { error } = await client.from("posts").insert({ user_id: me, parent_id: p.id, body: text });
         if (error) return "Could not reply: " + error.message;
         loadPosts();
-      }, 2);
-      c.classList.add("reply");
+      });
       thread.append(c);
       c.focusBox();
     };
-    return card;
+    return node;
   };
 
-  let firstLoad = true;
-  const loadPosts = async (freshTop = false) => {
-    if (firstLoad) feed.replaceChildren(...[0, 1, 2].map(() => el("div", "comm-skel")));
+  const loadPosts = async () => {
     try {
       client = client || await cloudLoad();
       const { data: top, error } = await client.from("posts").select("id,user_id,body,created_at").is("parent_id", null).order("created_at", { ascending: false }).limit(50);
@@ -2130,20 +2097,16 @@ function renderCommunity(main) {
         if (r.error) throw r.error;
         replies = r.data || [];
       }
-      await loadAvatars([...(top || []).map(r => r.user_id), ...replies.map(r => r.user_id)]);
-      if (!top || !top.length) {
-        const empty = el("section", "glass card comm-empty");
-        empty.append(el("h2", null, "No posts yet"), el("p", "opt-note", "Be the first to share something with everyone."));
-        feed.replaceChildren(empty);
-      } else {
-        feed.replaceChildren(...top.map((p, i) => postEl(p, replies.filter(x => x.parent_id === p.id), freshTop && i === 0)));
-      }
+      await loadAvatars([me, ...(top || []).map(r => r.user_id), ...replies.map(r => r.user_id)]);
+      const mine = row.querySelector(".avatar");
+      if (mine) mine.replaceWith(avatarEl(me, 40));
+      feed.replaceChildren(...(top || []).map(p => postEl(p, replies.filter(x => x.parent_id === p.id))));
+      feed.hidden = !feed.children.length;
     } catch (e) {
-      feed.replaceChildren(el("p", "opt-note err", "Could not load posts: " + ((e && e.message) || "try again.")));
+      feed.hidden = false;
+      feed.replaceChildren(el("p", "comm-err", "Could not load posts: " + ((e && e.message) || "try again.")));
     }
-    firstLoad = false;
   };
-  refresh.onclick = () => { firstLoad = true; loadPosts(); };
   loadPosts();
 }
 
@@ -2274,7 +2237,7 @@ function renderSettings(main) {
     pic.append(change, pick);
     const uname = el("div", "acct-row uname-row");
     const ui = el("input", "field");
-    ui.placeholder = "Choose a username"; ui.maxLength = 20; ui.autocomplete = "username";
+    ui.maxLength = 20; ui.autocomplete = "username";
     ui.setAttribute("aria-label", "Username");
     ui.value = nameCache[cloudUser.id] || "";
     const usave = el("button", "btn", nameCache[cloudUser.id] ? "Change username" : "Save username");
@@ -2286,7 +2249,7 @@ function renderSettings(main) {
       usave.disabled = false;
     };
     ui.addEventListener("keydown", e => { if (e.key === "Enter") usave.click(); });
-    uname.append(ui, usave);
+    uname.append(el("span", "comm-name uname-label", "Username"), ui, usave);
     acctBox.append(pic, uname, row);
     if (isAdmin) {
       const ar = el("div", "acct-row");
