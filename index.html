@@ -504,7 +504,7 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .bible-tree .folder .folder { margin: 0 12px; border: 0; background: rgba(255,255,255,.18); border-radius: 12px; }
 .bible-tree .folder .folder > summary { padding: 10px 12px; font: 600 14px var(--sans); }
 .bible-tree .folder .folder .opt-group { margin: 6px 12px 12px; }
-.bible-tree .folder .folder .opt-grid { gap: 26px 26px; padding: 8px 0 14px; }
+.bible-tree .folder .folder .opt-grid { gap: 34px 34px; padding: 12px 0 18px; }
 .bible-tree .folder .folder .opt { padding: 11px 20px; margin: 0; }
 .bible-tree .opt-note { margin: 0; }
 /* Original words and commentary */
@@ -976,13 +976,13 @@ async function loadBibleTree(slot, onPick) {
       const inCont = items.filter(i => (CONT_OF[i.lang] || "Other") === cont);
       if (!inCont.length) return;
       const contBox = el("details", "folder");
-      contBox.open = curCont === cont;
+      contBox.open = false; // every continent starts closed
       contBox.append(el("summary", null, cont + " (" + inCont.length + ")"));
       const byLang = new Map();
       inCont.forEach(i => { if (!byLang.has(i.lang)) byLang.set(i.lang, { name: i.langName, list: [] }); byLang.get(i.lang).list.push(i); });
       [...byLang.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).forEach(([code, g]) => {
         const langBox = el("details", "folder");
-        langBox.open = curLang === code;
+        langBox.open = false; // every language starts closed
         langBox.append(el("summary", null, g.name + " (" + g.list.length + ")"),
           optGroup("", g.list.map(i => [i.key, i.label]), trKey, onPick));
         contBox.append(langBox);
