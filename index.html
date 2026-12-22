@@ -472,6 +472,11 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .posts { display: grid; gap: 12px; margin-top: 14px; }
 .post { padding: 14px 16px; }
 .reply { margin-left: 22px; padding: 12px 14px; border-left: 3px solid var(--gold); background: rgba(255,255,255,.35); border-radius: 14px; }
+.avatar { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; flex: none; background: linear-gradient(135deg, #f7d27a, #b57a1f); color: #fffdf6; font-family: var(--serif); font-weight: 600; box-shadow: 0 0 0 2px rgba(255,255,255,.8), 0 8px 16px -8px rgba(120,80,20,.5); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.post-head { display: flex; align-items: center; gap: 12px; }
+.post-meta { margin: 0 !important; }
+.avatar-row { align-items: center; }
 .post-body { white-space: pre-wrap; margin: 6px 0 8px; font-size: 16px; }
 .acct-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
 .acct-box .field { display: block; width: 100%; margin: 6px 0; }
@@ -624,6 +629,47 @@ async function cloudPullAll() {
   await cloudFlush();
   cloudNote = "Synced " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
 }
+// Profile pictures: resized on the device to 256px, then stored in the avatars bucket.
+async function setAvatarFile(file) {
+  if (!cloudUser) return;
+  const img = await new Promise((res, rej) => {
+    const u = URL.createObjectURL(file);
+    const i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); res(i); };
+    i.onerror = () => rej(new Error("That file is not a picture."));
+    i.src = u;
+  });
+  const size = 256, side = Math.min(img.width, img.height);
+  const c = document.createElement("canvas"); c.width = size; c.height = size;
+  c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
+  const client = await cloudLoad();
+  const path = cloudUser.id + "/avatar.jpg";
+  const up = await client.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg" });
+  if (up.error) throw new Error("Could not upload: " + up.error.message);
+  const url = client.storage.from("avatars").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
+  const { error } = await client.from("profiles").upsert({ user_id: cloudUser.id, avatar_url: url, updated_at: new Date().toISOString() });
+  if (error) throw new Error("Could not save picture: " + error.message);
+  avatarCache[cloudUser.id] = url;
+}
+var avatarCache = {};
+// A round avatar: the picture if there is one, otherwise a gold initial.
+function avatarEl(userId, size = 36) {
+  const wrap = el("span", "avatar");
+  wrap.style.width = wrap.style.height = size + "px";
+  const url = avatarCache[userId];
+  if (url) { const i = el("img"); i.src = url; i.alt = ""; wrap.append(i); }
+  else { wrap.textContent = String(userId).slice(0, 1).toUpperCase(); wrap.style.fontSize = Math.round(size * .42) + "px"; }
+  return wrap;
+}
+async function loadAvatars(ids) {
+  const want = [...new Set(ids)].filter(Boolean);
+  if (!want.length) return;
+  const client = await cloudLoad();
+  const { data } = await client.from("profiles").select("user_id,avatar_url").in("user_id", want);
+  (data || []).forEach(r => { if (r.avatar_url) avatarCache[r.user_id] = r.avatar_url; });
+}
+
 // On launch: if this device was signed in before, quietly restore the session.
 if (Object.keys(localStorage).some(k => k.startsWith("sb-"))) {
   cloudLoad().then(c => c.auth.getSession()).then(({ data }) => {
@@ -1844,7 +1890,7 @@ function renderCommunity(main) {
     const client = await cloudLoad();
     const { error } = await client.from("posts").insert({ user_id: cloudUser.id, body });
     post.disabled = false;
-    if (error) { note.textContent = "Could not post. " + error.message; return; }
+    if (error) { note.textContent = "Could not post: " + error.message; return; }
     box.value = "";
     render();
   };
@@ -1856,19 +1902,23 @@ function renderCommunity(main) {
     list.replaceChildren(el("p", "opt-note", "Loading…"));
     const client = await cloudLoad();
     const { data: top, error } = await client.from("posts").select("id,user_id,body,created_at").is("parent_id", null).order("created_at", { ascending: false }).limit(50);
-    if (error) { list.replaceChildren(el("p", "opt-note", "Could not load posts.")); return; }
+    if (error) { list.replaceChildren(el("p", "opt-note err", "Could not load posts: " + error.message)); return; }
     const ids = (top || []).map(r => r.id);
+    await loadAvatars([...(top || []).map(r => r.user_id)]);
     let replies = [];
     if (ids.length) {
       const r = await client.from("posts").select("id,parent_id,user_id,body,created_at").in("parent_id", ids).order("created_at", { ascending: true });
       replies = r.data || [];
+      await loadAvatars(replies.map(x => x.user_id));
     }
     if (!top || !top.length) { list.replaceChildren(el("p", "opt-note", "No posts yet. Be the first to share.")); return; }
     const render1 = (r, isReply) => {
       const card = el("article", isReply ? "post reply" : "post glass card");
-      const meta = el("p", "opt-note", who(r.user_id) + " · " + new Date(r.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+      const meta = el("p", "opt-note post-meta", who(r.user_id) + " · " + new Date(r.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+      const head = el("div", "post-head");
+      head.append(avatarEl(r.user_id, 36), meta);
       const text = el("p", "post-body", r.body);
-      card.append(meta, text);
+      card.append(head, text);
       const actions = el("div", "acct-row");
       if (r.user_id === cloudUser.id) {
         const del = el("button", "btn ghost", "Delete"); del.type = "button";
@@ -2017,7 +2067,19 @@ function renderSettings(main) {
       cloudUser = null; cloudNote = "Signed out. Settings stay on this device."; render();
     };
     row.append(sync, out);
-    acctBox.append(row, msg);
+    const pic = el("div", "acct-row avatar-row");
+    pic.append(avatarEl(cloudUser.id, 64));
+    const pick = el("input"); pick.type = "file"; pick.accept = "image/*"; pick.hidden = true;
+    const change = el("button", "btn ghost", "Change picture"); change.type = "button";
+    change.onclick = () => pick.click();
+    pick.onchange = async () => {
+      const f = pick.files && pick.files[0]; if (!f) return;
+      msg.textContent = "Uploading picture…";
+      try { await setAvatarFile(f); msg.textContent = "Picture saved."; render(); }
+      catch (e) { msg.textContent = e.message; }
+    };
+    pic.append(change, pick);
+    acctBox.append(pic, row, msg);
   }
   acct.append(acctBox);
   main.append(acct);
