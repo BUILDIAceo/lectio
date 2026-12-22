@@ -469,6 +469,10 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .opt-group { margin-bottom: 22px; }
 .opt-group h3 { font: 600 13px var(--sans); color: var(--muted); margin: 0 0 8px; }
 .folders { display: grid; gap: 8px; }
+.posts { display: grid; gap: 12px; margin-top: 14px; }
+.post { padding: 14px 16px; }
+.reply { margin-left: 22px; padding: 12px 14px; border-left: 3px solid var(--gold); background: rgba(255,255,255,.35); border-radius: 14px; }
+.post-body { white-space: pre-wrap; margin: 6px 0 8px; font-size: 16px; }
 .acct-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
 .acct-box .field { display: block; width: 100%; margin: 6px 0; }
 .folder { border: 1px solid var(--glass-edge, rgba(0,0,0,.12)); border-radius: 14px; background: var(--glass, rgba(255,255,255,.4)); overflow: hidden; }
@@ -548,7 +552,7 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 
 <script src="bible.js"></script>
 <script>
-const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["pray", "Pray"], ["marks", "Highlights"], ["settings", "Settings"]];
+const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["pray", "Pray"], ["marks", "Highlights"], ["community", "Community"], ["settings", "Settings"]];
 const SUBS = [["ot", "Old Testament"], ["nt", "New Testament"], ["gospels", "Gospels"], ["apostles", "Apostles"], ["wisdom", "Wisdom"]];
 const COLORS = ["yellow", "green", "blue", "pink"];
 const FRIENDLY = {
@@ -1816,6 +1820,90 @@ function remindCard() {
   return card;
 }
 
+/* ---------- Community: anyone signed in can post and reply. Names are short anonymous ids. ---------- */
+function renderCommunity(main) {
+  if (!cloudUser) {
+    const card = el("section", "glass card");
+    card.append(el("p", "eyebrow", "Community"), el("h2", null, "Sign in to join the conversation"),
+      el("p", "opt-note", "Create a free account to post and reply. Everyone signed in can see the posts."));
+    const go = el("button", "btn", "Create account or sign in"); go.type = "button"; go.style.justifySelf = "start";
+    go.onclick = () => setView({ tab: "settings" });
+    card.append(go);
+    main.append(card);
+    return;
+  }
+  const who = id => "Reader " + String(id).slice(0, 4);
+  const compose = el("section", "glass card");
+  const box = el("textarea", "field chat-input"); box.rows = 3; box.maxLength = 1000; box.placeholder = "Share a prayer, a question or encouragement";
+  const post = el("button", "btn", "Post"); post.type = "button"; post.style.justifySelf = "start";
+  const note = el("p", "opt-note", "");
+  post.onclick = async () => {
+    const body = box.value.trim();
+    if (!body) return;
+    post.disabled = true; note.textContent = "Posting…";
+    const client = await cloudLoad();
+    const { error } = await client.from("posts").insert({ user_id: cloudUser.id, body });
+    post.disabled = false;
+    if (error) { note.textContent = "Could not post. " + error.message; return; }
+    box.value = "";
+    render();
+  };
+  compose.append(el("p", "eyebrow", "Community"), box, post, note);
+  main.append(compose);
+  const list = el("div", "posts");
+  main.append(list);
+  const loadPosts = async () => {
+    list.replaceChildren(el("p", "opt-note", "Loading…"));
+    const client = await cloudLoad();
+    const { data: top, error } = await client.from("posts").select("id,user_id,body,created_at").is("parent_id", null).order("created_at", { ascending: false }).limit(50);
+    if (error) { list.replaceChildren(el("p", "opt-note", "Could not load posts.")); return; }
+    const ids = (top || []).map(r => r.id);
+    let replies = [];
+    if (ids.length) {
+      const r = await client.from("posts").select("id,parent_id,user_id,body,created_at").in("parent_id", ids).order("created_at", { ascending: true });
+      replies = r.data || [];
+    }
+    if (!top || !top.length) { list.replaceChildren(el("p", "opt-note", "No posts yet. Be the first to share.")); return; }
+    const render1 = (r, isReply) => {
+      const card = el("article", isReply ? "post reply" : "post glass card");
+      const meta = el("p", "opt-note", who(r.user_id) + " · " + new Date(r.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+      const text = el("p", "post-body", r.body);
+      card.append(meta, text);
+      const actions = el("div", "acct-row");
+      if (r.user_id === cloudUser.id) {
+        const del = el("button", "btn ghost", "Delete"); del.type = "button";
+        del.onclick = async () => { del.disabled = true; await client.from("posts").delete().eq("id", r.id); loadPosts(); };
+        actions.append(del);
+      }
+      if (!isReply) {
+        const rep = el("button", "btn ghost", "Reply"); rep.type = "button";
+        rep.onclick = () => {
+          if (card.querySelector(".reply-box")) return;
+          const rb = el("textarea", "field chat-input reply-box"); rb.rows = 2; rb.maxLength = 1000; rb.placeholder = "Write a reply";
+          const send = el("button", "btn", "Send reply"); send.type = "button";
+          send.onclick = async () => {
+            const body = rb.value.trim(); if (!body) return;
+            send.disabled = true;
+            const { error: e2 } = await client.from("posts").insert({ user_id: cloudUser.id, parent_id: r.id, body });
+            if (e2) { send.disabled = false; meta.textContent = "Could not reply. " + e2.message; return; }
+            loadPosts();
+          };
+          card.append(rb, send);
+        };
+        actions.append(rep);
+      }
+      card.append(actions);
+      return card;
+    };
+    list.replaceChildren(...top.flatMap(t => {
+      const block = [render1(t, false)];
+      replies.filter(x => x.parent_id === t.id).forEach(x => block.push(render1(x, true)));
+      return block;
+    }));
+  };
+  loadPosts();
+}
+
 function renderPray(main, locked = false) {
   main.append(el("h2", "section", "Pray"));
   if (locked) {
@@ -2043,6 +2131,7 @@ function render() {
   else if (view.tab === "quiz") renderQuiz(main);
   else if (view.tab === "pray") renderPray(main, gateLocked());
   else if (view.tab === "settings") renderSettings(main);
+  else if (view.tab === "community") renderCommunity(main);
   else renderMarks(main);
   if (switched) Array.from(main.children).forEach((c, i) => c.style.setProperty("--i", String(i)));
   if (focusVerse && view.tab === "bible") {
