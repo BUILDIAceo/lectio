@@ -530,12 +530,15 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .profile-back { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; margin: 0 0 12px; cursor: pointer; color: var(--ink); background: rgba(255,253,246,.9); border: 1px solid rgba(154,100,24,.25); box-shadow: 0 8px 20px -12px rgba(0,0,0,.35); transition: transform .2s, background .2s; }
 .profile-back:hover, .profile-back:focus-visible { transform: translateX(-3px); outline: none; }
 .dark .profile-back { background: rgba(255,255,255,.08); border-color: rgba(247,210,122,.3); }
-.profile-card { padding: 0; gap: 0; overflow: hidden; border-radius: 28px; }
-.profile-hero { position: relative; height: 190px; isolation: isolate; }
+.profile-folder { position: relative; margin-top: 4px; }
+.folder-tab { display: inline-block; max-width: 70%; margin-left: 22px; padding: 9px 22px; border-radius: 16px 16px 0 0; position: relative; top: 1px; z-index: 1; font: 600 14px var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(255,253,246,.92); border: 1px solid rgba(154,100,24,.22); border-bottom: 0; box-shadow: 0 -6px 14px -10px rgba(0,0,0,.25); }
+.dark .folder-tab { background: #2a2216; border-color: rgba(247,210,122,.3); }
+.profile-card { padding: 0; gap: 0; overflow: hidden; border-radius: 0 24px 24px 24px; }
+.profile-hero { position: relative; height: 128px; isolation: isolate; }
 .profile-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 120% at 85% -10%, rgba(255,255,255,.42), transparent 60%), linear-gradient(to bottom, transparent 40%, rgba(0,0,0,.22)); }
 .profile-av { position: absolute; left: 26px; bottom: -54px; z-index: 2; box-shadow: 0 0 0 6px rgba(255,253,246,.96), 0 18px 34px -14px rgba(0,0,0,.55); }
 .dark .profile-av { box-shadow: 0 0 0 6px #1d1810, 0 18px 34px -14px rgba(0,0,0,.8); }
-.profile-body { display: grid; gap: 12px; padding: 66px 26px 0; }
+.profile-body { display: grid; gap: 8px; padding: 58px 24px 12px; }
 .profile-body h2 { margin: 0; font: 600 32px/1.1 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
 .faith-chip { justify-self: start; padding: 5px 13px; border-radius: 999px; font: 600 12.5px var(--sans); letter-spacing: .02em; background: rgba(243,199,90,.3); color: var(--gold); border: 1px solid rgba(243,199,90,.5); }
 .profile-stats { display: flex; gap: 22px; }
@@ -543,7 +546,7 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .profile-stat b { font: 600 19px var(--sans); color: var(--ink); }
 .profile-bio { margin: 2px 0 0; padding: 16px 18px; border-radius: 18px; background: rgba(255,255,255,.45); border: 1px solid var(--glass-edge, rgba(0,0,0,.08)); font: 17px/1.65 var(--serif); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dark .profile-bio { background: rgba(255,255,255,.04); }
-.profile-feed { display: grid; gap: 12px; padding: 24px 26px 30px; }
+.profile-feed { display: grid; gap: 12px; padding: 20px 22px 24px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
 .profile-feed-title { margin: 0 0 2px; font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .profile-post { display: grid; gap: 6px; padding: 15px 17px; border-radius: 20px; background: rgba(255,255,255,.5); border: 1px solid var(--glass-edge, rgba(0,0,0,.08)); }
 .dark .profile-post { background: rgba(255,255,255,.04); }
@@ -2270,7 +2273,34 @@ let communityProfile = null;
 function openProfile(uid) { communityProfile = uid; render(); }
 const FAITHS = ["Not specified", "Catholic", "Orthodox", "Anglican", "Lutheran", "Reformed or Presbyterian", "Baptist", "Methodist", "Pentecostal", "Evangelical", "Non-denominational", "Adventist", "Messianic", "Creationist", "Other"];
 const BANNER_COLOURS = ["#b57a1f", "#2f6f5e", "#3b5b9a", "#7a3b8f", "#a33b4f", "#4f6b2a", "#2c2c3a", "#c2703d"];
-function bannerStyle(c) { return c ? c : "linear-gradient(135deg, #f7d27a, #b57a1f)"; }
+function bannerStyle(c) {
+  if (c && /^https:/.test(c)) return 'url("' + c + '") center / cover no-repeat';
+  return c ? c : "linear-gradient(135deg, #f7d27a, #b57a1f)";
+}
+// A banner picture: cropped to 3:1 on the device, then stored next to the profile picture.
+async function setBannerFile(file) {
+  const img = await new Promise((res, rej) => {
+    const u = URL.createObjectURL(file);
+    const i = new Image();
+    i.onload = () => { URL.revokeObjectURL(u); res(i); };
+    i.onerror = () => rej(new Error("That file is not a picture."));
+    i.src = u;
+  });
+  let sw = img.width, sh = img.width / 3;
+  if (sh > img.height) { sh = img.height; sw = img.height * 3; }
+  const sx = (img.width - sw) / 2, sy = (img.height - sh) / 2;
+  const c = document.createElement("canvas"); c.width = 1200; c.height = 400;
+  c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, 1200, 400);
+  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.85));
+  const client = await cloudLoad();
+  const path = cloudUser.id + "/banner.jpg";
+  const up = await client.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg" });
+  if (up.error) throw new Error("Could not upload: " + up.error.message);
+  const url = client.storage.from("avatars").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
+  const { error } = await client.from("profiles").upsert({ user_id: cloudUser.id, banner: url, updated_at: new Date().toISOString() });
+  if (error) throw new Error("Could not save the banner: " + error.message);
+  return url;
+}
 async function renderProfile(main, uid) {
   // Icon-only back button, above the card.
   const back = el("button", "profile-back");
@@ -2278,9 +2308,12 @@ async function renderProfile(main, uid) {
   back.append(icon("back", 20));
   back.onclick = () => { communityProfile = null; render(); };
   main.append(back);
-  const card = el("section", "glass card profile-card");
+  const folder = el("section", "profile-folder");
+  const folderTab = el("div", "folder-tab", "Profile");
+  const card = el("div", "glass card profile-card");
   card.append(el("p", "opt-note", "Loading…"));
-  main.append(card);
+  folder.append(folderTab, card);
+  main.append(folder);
   const stat = (n, label) => { const s = el("div", "profile-stat"); s.append(el("b", null, String(n)), el("span", null, label)); return s; };
   try {
     const client = await cloudLoad();
@@ -2317,6 +2350,7 @@ async function renderProfile(main, uid) {
       item.append(top, el("p", "comm-body", r.body));
       feed.append(item);
     });
+    folderTab.textContent = displayName(uid);
     card.replaceChildren(hero, body, feed);
   } catch (e) {
     card.replaceChildren(el("p", "opt-note err", "Could not load this profile. " + ((e && e.message) || "")));
@@ -2350,6 +2384,15 @@ function profileEditor(msg) {
   custom.className = "swatch-custom";
   custom.oninput = () => { colour = custom.value; paint(); };
   swatches.append(custom);
+  const pickBanner = document.createElement("input"); pickBanner.type = "file"; pickBanner.accept = "image/*"; pickBanner.hidden = true;
+  const uploadBtn = el("button", "btn ghost", "Upload banner picture"); uploadBtn.type = "button"; uploadBtn.style.justifySelf = "start";
+  uploadBtn.onclick = () => pickBanner.click();
+  pickBanner.onchange = async () => {
+    const f = pickBanner.files && pickBanner.files[0]; if (!f) return;
+    msg.textContent = "Uploading banner…";
+    try { colour = await setBannerFile(f); paint(); msg.textContent = "Banner saved."; }
+    catch (e) { msg.textContent = e.message; }
+  };
   const save = el("button", "btn", "Save profile"); save.type = "button"; save.style.justifySelf = "start";
   save.onclick = async () => {
     save.disabled = true; msg.textContent = "Saving…";
@@ -2364,7 +2407,7 @@ function profileEditor(msg) {
     }
     save.disabled = false;
   };
-  box.append(bioLabel, bio, faithLabel, faith, colourLabel, swatches, preview, save);
+  box.append(bioLabel, bio, faithLabel, faith, colourLabel, swatches, preview, uploadBtn, pickBanner, save);
   (async () => {
     try {
       const client = await cloudLoad();
