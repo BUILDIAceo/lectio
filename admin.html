@@ -326,7 +326,7 @@ function openForm(r, action) {
   const reason = document.createElement('select'); reason.className = 'field';
   REASONS.forEach(x => reason.append(new Option(x, x)));
   reason.value = r.reason && REASONS.includes(r.reason) ? r.reason : 'Other';
-  const message = document.createElement('textarea'); message.className = 'field'; message.rows = 4; message.maxLength = 1000;
+  const message = document.createElement('textarea'); message.className = 'field'; message.rows = 4;
   message.placeholder = 'Message to the user, in your own words. Say what happened and what to change.';
   const evidence = document.createElement('textarea'); evidence.className = 'field'; evidence.rows = 6; evidence.maxLength = 4000;
   evidence.value = (r.post_body ? 'Reported post:\n"' + r.post_body + '"\n\n' : '') + 'Report: ' + r.reason + (r.note ? ' — ' + r.note : '') + '\nReported ' + Number(r.times_reported) + ' time(s).';
