@@ -105,6 +105,10 @@
 .history p { margin: 0; }
 .history-row { font-size: 14px; }
 .modal-card textarea.field { font-size: 15px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { border: 1px solid rgba(154,100,24,.35); background: rgba(255,253,246,.9); color: #5a3a08; border-radius: 999px; padding: 9px 14px; cursor: pointer; font: 600 14px var(--sans); }
+.pill[aria-pressed="true"] { background: linear-gradient(180deg, #f7d27a, #d9a441); border-color: #d9a441; color: #3b2300; }
+.pill:focus-visible { outline: 2px solid #d9a441; outline-offset: 2px; }
 .modal-card .field { width: 100%; }
 .modal-card textarea.field { border-radius: 16px; padding: 12px 14px; }
 </style>
@@ -347,18 +351,28 @@ async function openForm(r, action) {
   const h = document.createElement('h2'); h.className = 'title'; h.textContent = 'Take action';
   const sub = document.createElement('p'); sub.className = 'sub'; sub.textContent = 'The user sees the reason and the message. The evidence stays with admins.';
   const lab = t => { const l = document.createElement('label'); l.className = 'lab'; l.textContent = t; return l; };
-  const act = document.createElement('select'); act.className = 'field';
-  ACTIONS.forEach(([k, label]) => act.append(new Option(k === 'warning' ? 'Warning' : (label === 'Forever' ? 'Ban forever' : 'Ban for ' + label), k)));
-  act.value = action;
+  // Our own pill buttons, not the system dropdown.
+  const pillGroup = (items, initial, onPick) => {
+    const wrap = document.createElement('div'); wrap.className = 'pills';
+    let current = initial;
+    const paint = () => wrap.querySelectorAll('.pill').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === current)));
+    items.forEach(([v, label]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.dataset.v = v; b.textContent = label;
+      b.onclick = () => { current = v; paint(); onPick(v); };
+      wrap.append(b);
+    });
+    paint();
+    return { el: wrap, get value() { return current; } };
+  };
+  const actItems = ACTIONS.map(([k, label]) => [k, k === 'warning' ? 'Warning' : (label === 'Forever' ? 'Forever' : label)]);
+  const act = pillGroup(actItems, action, () => showEnds());
   const ends = document.createElement('p'); ends.className = 'note';
   const showEnds = () => {
     const v = act.value; const days = { '1d': 1, '2d': 2, '3d': 3, '7d': 7, '14d': 14 }[v];
     ends.textContent = v === 'warning' ? 'A warning. Posting stays allowed.' : (v === 'forever' ? 'Posting is blocked permanently.' : 'Posting is blocked until ' + new Date(Date.now() + days * 86400000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.');
   };
-  act.onchange = showEnds; showEnds();
-  const reason = document.createElement('select'); reason.className = 'field';
-  REASONS.forEach(x => reason.append(new Option(x, x)));
-  reason.value = r.reason && REASONS.includes(r.reason) ? r.reason : 'Other';
+  showEnds();
+  const reason = pillGroup(REASONS.map(x => [x, x]), r.reason && REASONS.includes(r.reason) ? r.reason : 'Other', () => {});
   const message = document.createElement('textarea'); message.className = 'field'; message.rows = 4;
   message.placeholder = 'Message to the user, in your own words. Say what happened and what to change.';
   const evidence = document.createElement('textarea'); evidence.className = 'field'; evidence.rows = 6; evidence.maxLength = 4000;
@@ -376,7 +390,7 @@ async function openForm(r, action) {
     overlay.remove(); loadReports();
   };
   row.append(go, cancel);
-  card.append(h, sub, facts, history, lab('Action'), act, ends, lab('Reason'), reason, lab('Message to the user'), message, lab('Evidence (admins only)'), evidence, err, row);
+  card.append(h, sub, facts, history, lab('Action'), act.el, ends, lab('Reason'), reason.el, lab('Message to the user'), message, lab('Evidence (admins only)'), evidence, err, row);
   overlay.append(card);
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   document.body.append(overlay);
