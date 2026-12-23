@@ -2406,9 +2406,49 @@ function renderSubjects(main) {
   topic.append(testBtn);
 }
 
+// PEEZ(L) writing guide: Point, Evidence, Explain, Zoom, with an optional Link. Students paste an answer for feedback.
+function renderPeez(main) {
+  const card = el("section", "glass card study-card");
+  card.append(el("p", "eyebrow", "PEEZ(L) writing"), el("h2", null, "Point, Evidence, Explain, Zoom"));
+  const steps = [["Point", "Answer the question in one clear sentence."],
+    ["Evidence", "Quote or name a source: a verse, a teaching or a religious text."],
+    ["Explain", "Say what the evidence means and how it supports your point."],
+    ["Zoom", "Go back to the question and show how far your point holds, using a 'however' or 'in conclusion'."],
+    ["Link (optional)", "Connect to another religion, a view or a wider idea."]];
+  const list = el("div", "study-heads");
+  steps.forEach(([k, d], i) => {
+    const row = el("div", "study-step");
+    row.append(el("span", "study-num", i === 4 ? "+" : String(i + 1)), el("p", "study-head", k + ": " + d));
+    list.append(row);
+  });
+  card.append(list);
+  const box = el("textarea", "field comm-input"); box.rows = 6; box.maxLength = 2000;
+  box.placeholder = "Paste your answer here";
+  box.setAttribute("aria-label", "Your answer");
+  const go = el("button", "btn", "Check my answer"); go.type = "button"; go.style.justifySelf = "start";
+  const out = el("div", "study-out");
+  go.onclick = () => {
+    const ans = box.value.trim();
+    if (ans.split(/\s+/).length < 10) { out.replaceChildren(el("p", "opt-note", "Write a few more sentences first.")); return; }
+    go.disabled = true; out.replaceChildren(loadingEl("Checking"));
+    askAI("You are a GCSE Religious Studies examiner. Check this student's answer using PEEZ(L): Point, Evidence, Explain, Zoom, with Link optional. " +
+      "For each part, say whether it is present, quote the sentence that shows it, and give one short improvement. Then give an overall mark out of 8 with one sentence of why. " +
+      "Use Markdown with these bold lead-ins: **Point**, **Evidence**, **Explain**, **Zoom**, **Link**, **Mark**. Be encouraging and accurate. Answer:\n\n" + ans,
+      { modelTier: "quick" }).then(r => {
+      const text = (r && r.text) || "";
+      if (!text) throw new Error("empty");
+      renderOverview(out, text, true);
+    }).catch(e => out.textContent = (e && FRIENDLY[e.code]) || "The answer could not be checked. Try again later.")
+      .finally(() => go.disabled = false);
+  };
+  card.append(box, go, out);
+  main.append(card);
+}
+
 function renderStudy(main) {
   const b = view.book, c = view.chapter, key = b + " " + c;
   main.append(el("h2", "section", "Study"));
+  renderPeez(main);
   renderSubjects(main);
   main.append(el("p", "eyebrow", "Read a chapter"));
 
