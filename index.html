@@ -728,6 +728,14 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .dark .profile-stat { background: linear-gradient(160deg, rgba(247,210,122,.16), rgba(255,255,255,.04)); }
 .dark .profile-stat b { color: #f7d27a; }
 .dark .profile-bio { background: rgba(255,255,255,.04); }
+.profile-card { border-color: var(--pborder, #d9a441); box-shadow: 0 30px 60px -28px rgba(70,38,0,.55), 0 0 0 6px color-mix(in srgb, var(--pborder, #d9a441) 16%, transparent); }
+.profile-av { background: conic-gradient(from var(--ring), var(--pborder, #d9a441), #fff7d6, var(--pborder, #d9a441), color-mix(in srgb, var(--pborder, #d9a441) 60%, #000)) !important; box-shadow: 0 0 34px color-mix(in srgb, var(--pborder, #d9a441) 60%, transparent), 0 18px 34px -12px rgba(40,20,0,.6) !important; }
+.profile-stat { box-shadow: 0 12px 24px -16px rgba(70,38,0,.55), inset 0 1px 0 rgba(255,255,255,.7); }
+.profile-bio { box-shadow: 0 16px 30px -22px rgba(70,38,0,.5); }
+.profile-post { position: relative; margin-left: 0; padding: 16px 18px 16px 24px; border-left: 4px solid var(--pborder, #d9a441); border-radius: 18px; background: rgba(255,255,255,.85); box-shadow: 0 18px 34px -22px rgba(70,38,0,.55); }
+.profile-post::before { display: none; }
+.profile-feed { gap: 12px; }
+.profile-feed-title::after { background: linear-gradient(90deg, color-mix(in srgb, var(--pborder, #d9a441) 60%, transparent), transparent) !important; }
 @media (prefers-reduced-motion: reduce) { .profile-hero, .profile-av { animation: none; } }
 @media (min-width: 720px) { .profile-body { padding: 76px 38px 28px; } .profile-feed { padding: 0 38px 34px; } .profile-av { left: 38px; } }
 
@@ -2744,6 +2752,7 @@ function safetyFolder(msg) {
 let communityProfile = null;
 function openProfile(uid) { communityProfile = uid; render(); }
 const FAITHS = ["Not specified", "Catholic", "Orthodox", "Anglican", "Lutheran", "Reformed or Presbyterian", "Baptist", "Methodist", "Pentecostal", "Evangelical", "Non-denominational", "Adventist", "Messianic", "Creationist", "Other"];
+const PROFILE_BORDERS = ["#d9a441", "#7a4a00", "#2f6f5e", "#3b5b9a", "#7a3b8f", "#a33b4f", "#2c2c3a", "#c2703d"];
 const BANNER_COLOURS = ["#b57a1f", "#2f6f5e", "#3b5b9a", "#7a3b8f", "#a33b4f", "#4f6b2a", "#2c2c3a", "#c2703d"];
 function bannerStyle(c) {
   if (c && /^https:/.test(c)) return 'url("' + c + '") center / cover no-repeat';
@@ -2790,7 +2799,7 @@ async function renderProfile(main, uid) {
   try {
     const client = await cloudLoad();
     const [p, posts] = await Promise.all([
-      client.from("profiles").select("user_id,username,avatar_url,bio,faith,banner,show_details").eq("user_id", uid).maybeSingle(),
+      client.from("profiles").select("user_id,username,avatar_url,bio,faith,banner,show_details,border_colour").eq("user_id", uid).maybeSingle(),
       client.from("posts").select("id,body,created_at").eq("user_id", uid).is("parent_id", null).order("created_at", { ascending: false }).limit(30)
     ]);
     if (p.error) throw p.error;
@@ -2800,6 +2809,7 @@ async function renderProfile(main, uid) {
     const rows = posts.data || [];
 
     // Hero: banner with the picture sitting on its lower edge. The name goes below it, so it never overlaps.
+    card.style.setProperty("--pborder", prof.border_colour || "#d9a441");
     const hero = el("div", "profile-hero");
     hero.style.background = bannerStyle(prof.banner);
     const av = avatarEl(uid, 104); av.classList.add("profile-av");
@@ -2869,13 +2879,28 @@ function profileEditor(msg) {
     try { colour = await setBannerFile(f); paint(); msg.textContent = "Banner saved."; }
     catch (e) { msg.textContent = e.message; }
   };
+  // Border colour: the edge of the profile card and the ring round the photo. Only you can change it.
+  const borderLabel = el("span", "uname-label", "Border colour");
+  let border = PROFILE_BORDERS[0];
+  const borderRow = el("div", "swatches");
+  const paintBorder = () => borderRow.querySelectorAll(".swatch-btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.c === border)));
+  PROFILE_BORDERS.forEach(c => {
+    const b = el("button", "swatch-btn"); b.type = "button"; b.dataset.c = c; b.style.background = c;
+    b.setAttribute("aria-label", "Border " + c);
+    b.onclick = () => { border = c; custom2.value = c; paintBorder(); };
+    borderRow.append(b);
+  });
+  const custom2 = document.createElement("input"); custom2.type = "color"; custom2.value = PROFILE_BORDERS[0];
+  custom2.setAttribute("aria-label", "Custom border colour"); custom2.className = "swatch-custom";
+  custom2.oninput = () => { border = custom2.value; paintBorder(); };
+  borderRow.append(custom2);
   const save = el("button", "btn", "Save profile"); save.type = "button"; save.style.justifySelf = "start";
   save.onclick = async () => {
     save.disabled = true; msg.textContent = "Saving…";
     try {
       const client = await cloudLoad();
       const { error } = await client.from("profiles").upsert({ user_id: cloudUser.id, bio: bio.value.trim() || null,
-        faith: faith.value === "Not specified" ? null : faith.value, banner: colour, updated_at: new Date().toISOString() });
+        faith: faith.value === "Not specified" ? null : faith.value, banner: colour, border_colour: border, updated_at: new Date().toISOString() });
       if (error) throw error;
       msg.textContent = "Profile saved.";
     } catch (e) {
@@ -2883,12 +2908,13 @@ function profileEditor(msg) {
     }
     save.disabled = false;
   };
-  box.append(bioLabel, bio, faithLabel, faith, colourLabel, swatches, preview, uploadBtn, pickBanner, save);
+  box.append(bioLabel, bio, faithLabel, faith, colourLabel, swatches, preview, uploadBtn, pickBanner, borderLabel, borderRow, save);
   (async () => {
     try {
       const client = await cloudLoad();
-      const { data } = await client.from("profiles").select("bio,faith,banner").eq("user_id", cloudUser.id).maybeSingle();
+      const { data } = await client.from("profiles").select("bio,faith,banner,border_colour").eq("user_id", cloudUser.id).maybeSingle();
       if (data) {
+        if (data.border_colour) { border = data.border_colour; custom2.value = data.border_colour; paintBorder(); }
         bio.value = data.bio || "";
         faith.value = data.faith && FAITHS.includes(data.faith) ? data.faith : "Not specified";
         if (data.banner) { colour = data.banner; custom.value = data.banner; }
