@@ -95,7 +95,16 @@
 .utable th, .utable td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(154,100,24,.18); white-space: nowrap; }
 .utable th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
 .modal { position: fixed; inset: 0; z-index: 50; background: rgba(30,18,4,.45); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
-.modal-card { width: 100%; max-width: 520px; display: grid; gap: 10px; }
+.modal-card { width: 100%; max-width: 760px; display: grid; gap: 14px; padding: 28px; font-size: 15px; }
+.modal-card .title { font-size: 30px; margin: 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.facts div { padding: 10px 12px; border-radius: 14px; background: rgba(217,164,65,.12); border: 1px solid rgba(217,164,65,.3); }
+.facts dt { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.facts dd { margin: 2px 0 0; font-weight: 600; font-size: 15px; }
+.history { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: rgba(0,0,0,.03); border: 1px solid rgba(154,100,24,.2); }
+.history p { margin: 0; }
+.history-row { font-size: 14px; }
+.modal-card textarea.field { font-size: 15px; }
 .modal-card .field { width: 100%; }
 .modal-card textarea.field { border-radius: 16px; padding: 12px 14px; }
 </style>
@@ -308,9 +317,33 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(
 const REASONS = ['Spam', 'Harassment or bullying', 'Hate or contempt', 'Sexual content', 'Violence or threats', 'False information', 'Other'];
 const ACTION_LABEL = Object.fromEntries(ACTIONS);
 // A form for a warning or ban: time, reason, a message to the user, and the evidence kept for admins.
-function openForm(r, action) {
+async function openForm(r, action) {
   const overlay = document.createElement('div'); overlay.className = 'modal';
   const card = document.createElement('div'); card.className = 'card modal-card';
+  // Context for the decision: this user's earlier actions, from the Bans list.
+  let prior = [];
+  try { const { data } = await client.rpc('admin_bans'); prior = (data || []).filter(b => b.user_id === r.author_id); } catch (e) { /* show the form without history */ }
+  const fmtDate = t => t ? new Date(t).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'unknown';
+  const facts = document.createElement('dl'); facts.className = 'facts';
+  [['User', r.author_id ? 'Reader ' + String(r.author_id).slice(0, 4) : 'Post removed'],
+   ['Post made', fmtDate(r.post_created)],
+   ['First reported', fmtDate(r.reported_at)],
+   ['Times reported', String(Number(r.times_reported))],
+   ['Earlier actions', prior.length ? String(prior.length) : 'None']].forEach(([k, v]) => {
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd'); dd.textContent = v;
+    facts.append(dt, dd);
+  });
+  const history = document.createElement('div'); history.className = 'history';
+  if (prior.length) {
+    history.append(Object.assign(document.createElement('p'), { className: 'lab', textContent: 'Earlier actions on this user' }));
+    prior.forEach(b => {
+      const row = document.createElement('p'); row.className = 'history-row';
+      const what = b.kind === 'warning' ? 'Warning' : (b.until ? 'Ban until ' + fmtDate(b.until) : 'Ban forever');
+      row.textContent = fmtDate(b.created_at) + ' · ' + what + (b.reason ? ' · ' + b.reason : '');
+      history.append(row);
+    });
+  }
   const h = document.createElement('h2'); h.className = 'title'; h.textContent = 'Take action';
   const sub = document.createElement('p'); sub.className = 'sub'; sub.textContent = 'The user sees the reason and the message. The evidence stays with admins.';
   const lab = t => { const l = document.createElement('label'); l.className = 'lab'; l.textContent = t; return l; };
@@ -343,7 +376,7 @@ function openForm(r, action) {
     overlay.remove(); loadReports();
   };
   row.append(go, cancel);
-  card.append(h, sub, lab('Action'), act, ends, lab('Reason'), reason, lab('Message to the user'), message, lab('Evidence (admins only)'), evidence, err, row);
+  card.append(h, sub, facts, history, lab('Action'), act, ends, lab('Reason'), reason, lab('Message to the user'), message, lab('Evidence (admins only)'), evidence, err, row);
   overlay.append(card);
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   document.body.append(overlay);
