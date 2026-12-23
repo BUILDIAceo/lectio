@@ -539,6 +539,9 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .study-num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 15px var(--sans); color: #3b2300; background: linear-gradient(180deg, #f7d27a, #d9a441); }
 .study-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .study-out p { margin: 0 0 12px; }
+.study-scheme { margin-top: 14px; border: 1px solid var(--glass-edge, rgba(0,0,0,.12)); border-radius: 14px; padding: 12px 14px; }
+.study-scheme > summary { cursor: pointer; font: 600 15px var(--sans); color: var(--ink); }
+.study-tests { display: grid; gap: 12px; }
 .study-out strong { color: var(--gold); }
 .profile-hero { height: 168px; }
 .profile-av { bottom: -60px; }
@@ -2334,9 +2337,80 @@ async function studyHeadings(b, c) {
 }
 // Explanations are written once per chapter and kept on this device. (Not synced, to keep the account small.)
 const studyCache = () => store.get("study-cache", {});
+// Subjects: GCSE Religious Studies topics. Each has an explanation and a practice test with mark schemes.
+const STUDY_SUBJECTS = [
+  "Christianity: beliefs", "Christianity: practices", "Islam: beliefs", "Islam: practices",
+  "Judaism: beliefs and practices", "Hinduism: beliefs and practices", "Buddhism: beliefs and practices", "Sikhism: beliefs and practices",
+  "Relationships and families", "Religion and life: origins, the sanctity of life", "Religion, peace and conflict",
+  "Religion, crime and punishment", "Philosophy: arguments for the existence of God", "Philosophy: the problem of evil and suffering",
+  "Ethics: matters of life and death", "Ethics: human rights and social justice"
+];
+let studySubject = null;
+function renderSubjects(main) {
+  const card = el("section", "glass card study-card");
+  card.append(el("p", "eyebrow", "Subjects"));
+  const grid = el("div", "opt-grid");
+  STUDY_SUBJECTS.forEach(name => {
+    const b = el("button", "opt", name); b.type = "button";
+    b.setAttribute("aria-pressed", String(name === studySubject));
+    b.onclick = () => { studySubject = name; render(); };
+    grid.append(b);
+  });
+  card.append(grid);
+  main.append(card);
+  if (!studySubject) return;
+
+  const topic = el("section", "glass card study-card");
+  topic.append(el("p", "eyebrow", "Topic"), el("h2", null, studySubject));
+  const out = el("div", "study-out");
+  const tests = el("div", "study-tests");
+  topic.append(out, tests);
+  main.append(topic);
+  const key = "subject:" + studySubject;
+  const saved = studyCache()[key];
+  const explain = () => {
+    out.replaceChildren(loadingEl("Writing the explanation"));
+    askAI("You are a friendly GCSE Religious Studies teacher. Explain the topic '" + studySubject + "' for a student aged 14 to 16 studying the AQA or Edexcel GCSE. " +
+      "Be fair to all traditions and accurate. Use Markdown with these bold lead-ins, each followed by a short paragraph or short list: " +
+      "**Key terms**, **What it teaches**, **Different views**, **Exam tip**. Plain English, under 380 words.", { modelTier: "quick" }).then(r => {
+      const text = (r && r.text) || "";
+      if (!text) throw new Error("empty");
+      const cache = studyCache(); cache[key] = { text, at: Date.now() }; store.set("study-cache", cache);
+      renderOverview(out, text, true);
+    }).catch(e => { out.textContent = (e && FRIENDLY[e.code]) || "The explanation could not be written. Try again later."; });
+  };
+  if (saved) renderOverview(out, saved.text);
+  else explain();
+
+  const testBtn = el("button", "btn", "Practice test with mark scheme"); testBtn.type = "button"; testBtn.style.justifySelf = "start";
+  testBtn.onclick = () => {
+    testBtn.remove();
+    tests.replaceChildren(loadingEl("Writing the test"));
+    askAI("Write a GCSE Religious Studies practice test on '" + studySubject + "' in the style of AQA or Edexcel papers. " +
+      "Write exactly 4 questions: one 2-mark, one 4-mark, one 5-mark (with 'Evaluate' or 'Discuss') and one 8-mark extended question with 'Evaluate'. " +
+      "Show each question with its marks in brackets, like **(4 marks)**. Then write the line ---MARK SCHEME--- and give, for each question, the marking points a examiner would award, with the number of marks available.",
+      { modelTier: "quick" }).then(r => {
+      const text = (r && r.text) || "";
+      if (!text) throw new Error("empty");
+      const parts = text.split("---MARK SCHEME---");
+      const qs = el("div", "study-out");
+      renderOverview(qs, parts[0].trim());
+      const scheme = el("details", "study-scheme");
+      scheme.append(el("summary", null, "Show the mark scheme"));
+      const sc = el("div", "study-out");
+      renderOverview(sc, (parts[1] || "The mark scheme could not be shown.").trim());
+      scheme.append(sc);
+      tests.replaceChildren(qs, scheme);
+    }).catch(e => { tests.replaceChildren(el("p", "opt-note err", (e && FRIENDLY[e.code]) || "The test could not be written. Try again later.")); });
+  };
+  topic.append(testBtn);
+}
+
 function renderStudy(main) {
   const b = view.book, c = view.chapter, key = b + " " + c;
   main.append(el("h2", "section", "Study"));
+  renderSubjects(main);
+  main.append(el("p", "eyebrow", "Read a chapter"));
 
   const head = el("section", "glass card study-card study-hero");
   head.append(el("p", "eyebrow", "Chapter " + c), el("h2", "study-title", b));
