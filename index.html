@@ -72,6 +72,8 @@ button, select, input { font: inherit; color: inherit; }
   overflow-x: auto; scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar { display: none; }
+#tabs { display: flex; width: 100%; justify-self: stretch; }
+#tabs .tab { flex: 1 1 auto; text-align: center; }
 .tab { position: relative; z-index: 1; flex: none; background: transparent; border: none; box-shadow: none; padding: 6px 11px; color: var(--muted); border-radius: 999px; cursor: pointer; font-size: 13px; transition: color .4s cubic-bezier(.22, 1, .36, 1); }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--gold); font-weight: 600; }
