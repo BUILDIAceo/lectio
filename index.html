@@ -554,7 +554,6 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .subject-row .opt { flex: 0 0 auto; width: auto; white-space: nowrap; scroll-snap-align: start; padding: 10px 18px; }
 .test-setup { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; align-items: center; }
 @media (max-width: 560px) { .test-setup { grid-template-columns: 1fr; } }
-.profile-card { background: linear-gradient(180deg, var(--glass-strong, rgba(255,255,255,.75)), var(--glass, rgba(255,255,255,.5))); }
 .profile-hero { height: 180px; }
 .profile-body { padding: 70px 28px 20px; gap: 12px; }
 .profile-body h2 { font: 700 42px/1.05 var(--serif); letter-spacing: -.01em; }
@@ -1000,10 +999,18 @@ async function loadApiTranslation(id) {
   // Book names are taken from the app's own list, so the same books always match (some APIs use "Yochanan" for John).
   const names = window.__KJV__.map(b => b.name);
   const byOrder = new Map(j.books.filter(b => b.order <= 66).map(b => [b.order, b]));
-  return names.map((name, i) => {
+  const books = names.map((name, i) => {
     const b = byOrder.get(i + 1);
     return { name, chapters: b ? b.chapters.map(c => (c.chapter.content || []).filter(x => x.type === "verse").map(x => x.text)) : [] };
   });
+  // Some Bibles store their language in an old font that maps letters to ASCII punctuation, so they read as "! , ?".
+  // If the sample text for a non-English Bible has no letters outside ASCII, it cannot be shown properly; say so.
+  const sample = books.slice(0, 40).flatMap(b => b.chapters.slice(0, 1)).flat().slice(0, 60).join(" ");
+  const nonEnglish = !/^en/i.test((j.translation && j.translation.language) || "");
+  if (nonEnglish && sample.length > 20 && !/[^\x00-\x7F]/.test(sample)) {
+    throw new Error("This Bible's text uses an old font code, so it can't be shown properly. Choose another Bible.");
+  }
+  return books;
 }
 // The list of complete Bibles (271 of the 1,530), downloaded once and kept.
 let catalogue = null;
@@ -1119,7 +1126,7 @@ function useTranslation(key, done) {
   if (loadedTr[key]) return apply();
   if (t.api) {
     loadApiTranslation(t.api).then(data => { window[t.global] = data; loadedTr[key] = true; apply(); })
-      .catch(() => done && done("Could not download this translation. Check your connection and try again."));
+      .catch(e => done && done((e && e.message && e.message.startsWith("This Bible")) ? e.message : "Could not download this translation. Check your connection and try again."));
     return;
   }
   const sc = document.createElement("script");
@@ -2375,17 +2382,21 @@ const STUDY_SUBJECTS = [
 ];
 let studySubject = null;
 function renderSubjects(main) {
-  const card = el("section", "glass card study-card");
-  card.append(el("p", "eyebrow", "Subjects"));
+  const search = el("input", "field tr-search");
+  search.type = "search"; search.placeholder = "Search subjects, e.g. Islam, ethics, peace";
+  search.setAttribute("aria-label", "Search subjects");
   const grid = el("div", "subject-row");
   STUDY_SUBJECTS.forEach(name => {
-    const b = el("button", "opt", name); b.type = "button";
+    const b = el("button", "opt", name); b.type = "button"; b.dataset.name = name.toLowerCase();
     b.setAttribute("aria-pressed", String(name === studySubject));
     b.onclick = () => { studySubject = name; render(); };
     grid.append(b);
   });
-  card.append(grid);
-  main.append(card);
+  search.oninput = () => {
+    const q = search.value.trim().toLowerCase();
+    grid.querySelectorAll(".opt").forEach(b => { b.hidden = !!q && !b.dataset.name.includes(q); });
+  };
+  main.append(search, grid);
   if (!studySubject) return;
 
   const topic = el("section", "glass card study-card");
