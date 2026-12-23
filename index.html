@@ -542,7 +542,13 @@ textarea.field, textarea.comm-input, textarea.chat-input { border-radius: 16px; 
 .study-out p { margin: 0 0 12px; }
 .study-scheme { margin-top: 14px; border: 1px solid var(--glass-edge, rgba(0,0,0,.12)); border-radius: 14px; padding: 12px 14px; }
 .study-scheme > summary { cursor: pointer; font: 600 15px var(--sans); color: var(--ink); }
-.study-tests { display: grid; gap: 12px; }
+.study-tests { display: grid; gap: 14px; }
+.test-q { display: grid; gap: 12px; }
+.test-text { margin: 0; font: 17px/1.5 var(--serif); }
+.test-opts { display: grid; gap: 8px; }
+.test-feedback { margin: 0; font-weight: 600; }
+.test-feedback.good { color: #15803d; }
+.test-feedback.bad { color: #dc143c; }
 .study-out strong { color: var(--gold); }
 .profile-hero { height: 168px; }
 .profile-av { bottom: -60px; }
@@ -715,7 +721,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 <script src="bible.js"></script>
 <script>
-const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["study", "Study"], ["pray", "Pray"], ["marks", "Highlights"], ["community", "Community"], ["settings", "Settings"]];
+const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["study", "Study"], ["pray", "Pray"], ["marks", "Highlights"], ["community", "Community"], ["settings", "Settings"]];
 const SUBS = [["ot", "Old Testament"], ["nt", "New Testament"], ["gospels", "Gospels"], ["apostles", "Apostles"], ["wisdom", "Wisdom"]];
 const COLORS = ["yellow", "green", "blue", "pink"];
 const FRIENDLY = {
@@ -2435,49 +2441,67 @@ function renderSubjects(main) {
 
   testBtn.onclick = () => {
     const n = lenSel.value, level = diffSel.value;
-    const diffText = { easy: "Make the questions plain and short, with clear command words like Describe or Identify.",
-      standard: "Use real exam command words: Describe, Explain, Assess, Evaluate.",
-      hard: "Make them demanding: use Evaluate and Discuss, and include a question that asks for a reasoned conclusion." }[level];
+    const diffText = { easy: "Keep questions plain and short.",
+      standard: "Use exam-style command words such as Describe, Explain and Assess.",
+      hard: "Make them demanding: include Evaluate and Discuss questions." }[level];
     testBtn.disabled = true;
     tests.replaceChildren(loadingEl("Writing the test"));
-    askAI("Write a GCSE Religious Studies practice test on '" + studySubject + "' in the style of AQA or Edexcel papers. " +
-      "Write exactly " + n + " questions, with the marks for each in brackets, like **(4 marks)**, using a mix of 2, 4, 5 and 8 marks. " + diffText + " " +
-      "Do not give answers in the questions. Then write the line ---MARK SCHEME--- and give, for each question, the marking points an examiner would award, with the number of marks available.",
+    askAI("Write a GCSE Religious Studies practice test on '" + studySubject + "'. Write exactly " + n + " questions. " + diffText + " " +
+      "Use a mix of types: 'mcq' (multiple choice with exactly 4 options and one correct answer), 'tf' (true or false statement) and 'short' (a written answer worth 2, 4 or 5 marks). " +
+      "Reply with ONLY a JSON array, no other text. Each item: {\"type\":\"mcq\"|\"tf\"|\"short\",\"question\":\"...\",\"marks\":1-5,\"options\":[4 strings, mcq only],\"answer\":index 0-3 for mcq, true or false for tf, omit for short,\"scheme\":\"marking points, short only\"}.",
       { modelTier: "quick" }).then(r => {
-      const text = (r && r.text) || "";
-      if (!text) throw new Error("empty");
-      const parts = text.split("---MARK SCHEME---");
-      const qText = parts[0].trim(), scheme = (parts[1] || "").trim();
-      const qs = el("div", "study-out");
-      renderOverview(qs, qText);
-      const ansBox = el("textarea", "field comm-input"); ansBox.rows = 10; ansBox.maxLength = 6000;
-      ansBox.placeholder = "Type your answers here, numbered to match the questions";
-      ansBox.setAttribute("aria-label", "Your answers");
-      const mark = el("button", "btn", "Mark my answers"); mark.type = "button"; mark.style.justifySelf = "start";
-      const result = el("div", "study-out");
-      mark.onclick = () => {
-        const ans = ansBox.value.trim();
-        if (ans.length < 20) { result.replaceChildren(el("p", "opt-note", "Write your answers first.")); return; }
-        mark.disabled = true; result.replaceChildren(loadingEl("Marking"));
-        askAI("You are a GCSE Religious Studies examiner. Mark the student's answers to this test against the mark scheme. " +
-          "For each question give the marks awarded out of the total, what they did well, and one thing to add. Then give an overall grade on the 9 to 1 scale and its A* to U equivalent. " +
-          "Use Markdown with a bold lead-in for each question.\n\nTEST:\n" + qText + "\n\nMARK SCHEME:\n" + scheme + "\n\nSTUDENT ANSWERS:\n" + ans,
-          { modelTier: "quick" }).then(rr => {
-          const t2 = (rr && rr.text) || "";
-          if (!t2) throw new Error("empty");
-          renderOverview(result, t2, true);
-        }).catch(e => result.textContent = (e && FRIENDLY[e.code]) || "The answers could not be marked. Try again later.")
-          .finally(() => mark.disabled = false);
-      };
-      const scheme_el = el("details", "study-scheme");
-      scheme_el.append(el("summary", null, "Show the mark scheme"));
-      const sc = el("div", "study-out");
-      renderOverview(sc, scheme || "The mark scheme could not be shown.");
-      scheme_el.append(sc);
-      tests.replaceChildren(qs, ansBox, mark, result, scheme_el);
-    }).catch(e => { tests.replaceChildren(el("p", "opt-note err", (e && FRIENDLY[e.code]) || "The test could not be written. Try again later.")); })
+      let list;
+      try { list = JSON.parse(((r && r.text) || "").match(/\[[\s\S]*\]/)[0]); } catch (e) { list = null; }
+      if (!list || !list.length) throw new Error("empty");
+      renderTest(tests, list);
+    }).catch(() => { tests.replaceChildren(el("p", "opt-note err", "The test could not be written. Try again.")); })
       .finally(() => testBtn.disabled = false);
   };
+}
+
+// One question per card. Multiple choice and true/false mark straight away; short answers are marked by the AI.
+function renderTest(box, list) {
+  box.replaceChildren(...list.map((q, i) => {
+    const card = el("section", "glass card test-q");
+    card.append(el("p", "eyebrow", "Question " + (i + 1) + " · " + (q.marks || 1) + (q.marks === 1 ? " mark" : " marks")));
+    card.append(el("p", "test-text", q.question));
+    const feedback = el("p", "test-feedback", "");
+    if (q.type === "mcq" || q.type === "tf") {
+      const options = q.type === "tf" ? ["True", "False"] : (q.options || []);
+      const correct = q.type === "tf" ? (q.answer === true ? 0 : 1) : Number(q.answer);
+      const row = el("div", "test-opts");
+      options.forEach((label, k) => {
+        const btn = el("button", "opt", label); btn.type = "button";
+        btn.onclick = () => {
+          row.querySelectorAll(".opt").forEach(o => o.disabled = true);
+          btn.classList.add(k === correct ? "right" : "wrong");
+          if (k !== correct) row.querySelectorAll(".opt")[correct].classList.add("right");
+          feedback.textContent = k === correct ? "Correct." : "Not quite. The answer is " + options[correct] + ".";
+          feedback.className = "test-feedback " + (k === correct ? "good" : "bad");
+        };
+        row.append(btn);
+      });
+      card.append(row, feedback);
+    } else {
+      const ans = el("textarea", "field comm-input"); ans.rows = 4; ans.maxLength = 1200;
+      ans.placeholder = "Write your answer";
+      ans.setAttribute("aria-label", "Your answer to question " + (i + 1));
+      const mark = el("button", "btn", "Mark this answer"); mark.type = "button"; mark.style.justifySelf = "start";
+      const out = el("div", "study-out");
+      mark.onclick = () => {
+        const text = ans.value.trim();
+        if (text.length < 10) { out.replaceChildren(el("p", "opt-note", "Write a little more first.")); return; }
+        mark.disabled = true; out.replaceChildren(loadingEl("Marking"));
+        askAI("You are a GCSE Religious Studies examiner. Question: " + q.question + "\nMarks available: " + (q.marks || 2) + ".\nMarking points: " + (q.scheme || "") +
+          "\nStudent answer: " + text + "\nGive the mark awarded out of " + (q.marks || 2) + ", what was good, and one thing to add. Use short Markdown lead-ins.", { modelTier: "quick" })
+          .then(rr => { const t2 = (rr && rr.text) || ""; if (!t2) throw new Error("empty"); renderOverview(out, t2, true); })
+          .catch(() => out.textContent = "This could not be marked. Try again.")
+          .finally(() => mark.disabled = false);
+      };
+      card.append(ans, mark, out);
+    }
+    return card;
+  }));
 }
 
 // PEEZ(L) writing guide: Point, Evidence, Explain, Zoom, with an optional Link. Students paste an answer for feedback.
