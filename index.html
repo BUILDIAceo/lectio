@@ -754,6 +754,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .notice-card h2 { margin: 0; font: 600 26px/1.15 var(--serif); }
 .notice-message { margin: 0 0 10px; font: 17px/1.6 var(--serif); overflow-wrap: anywhere; }
 .notice-reason { margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(217,164,65,.14); }
+.notice-label { margin: 6px 0 0; font: 700 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.notice-evidence { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(0,0,0,.04); border: 1px solid rgba(154,100,24,.2); font: 14px/1.55 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+.notice-card { max-height: 88vh; overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -986,6 +989,7 @@ function showNotices(list) {
       el("p", "opt-note", isBan ? "A moderator has restricted posting on your account." : "A moderator has sent you a warning about your posts."),
       n.reason ? el("p", "notice-reason", "Reason: " + n.reason) : el("span"),
       ...(n.message ? n.message.split(/\n\s*\n|\n/).map(t => t.trim()).filter(Boolean).map(t => el("p", "notice-message", t)) : [el("span")]),
+      ...(n.evidence ? [el("p", "notice-label", "Evidence"), el("pre", "notice-evidence", n.evidence)] : []),
       el("p", "opt-note", "Repeated breaches can lead to a longer restriction."));
     const ok = el("button", "btn", i + 1 < list.length ? "Next" : "I understand"); ok.type = "button"; ok.style.justifySelf = "start";
     ok.onclick = async () => {
