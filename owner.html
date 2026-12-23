@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fffdf6">
+<title>Scripture admin</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400;1,7..72,600&family=Inter:wght@400;500;600&display=swap">
+<style>
+  :root {
+    --ink: #4a2e00; --muted: #8a6a2e; --gold: #b57a1f;
+    --glass: rgba(255,253,246,.62); --rim: rgba(255,255,255,.9); --edge: rgba(181,122,31,.18);
+    --serif: "Literata", Georgia, "Times New Roman", serif; --sans: "Inter", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font: 16px/1.5 var(--serif); color: var(--ink); position: relative; overflow-x: hidden;
+    background: radial-gradient(1100px 760px at 78% -10%, #fff3cf 0%, rgba(255,243,207,0) 70%),
+                radial-gradient(900px 700px at -10% 110%, #f6e0a6 0%, rgba(246,224,166,0) 70%),
+                linear-gradient(160deg, #fffdf6 0%, #fbf1d8 100%); }
+  body::before { content: ""; position: fixed; left: 50%; top: 50%; width: 3200px; height: 3200px; margin: -1600px 0 0 -1600px; pointer-events: none; z-index: 0;
+    opacity: .14; background: repeating-conic-gradient(from 0deg, rgba(243,199,90,.9) 0deg 4deg, rgba(243,199,90,0) 4deg 18deg); filter: blur(10px); animation: spin 120s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  header { position: sticky; top: 0; z-index: 5; margin: 14px 14px 0; padding: 12px 18px; display: flex; align-items: center; gap: 14px;
+    border-radius: 22px; background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--rim); box-shadow: 0 18px 40px -26px rgba(120,80,20,.5); }
+  .brand { display: flex; align-items: center; gap: 12px; font: italic 700 24px var(--serif); color: var(--ink); }
+  .brand svg { width: 30px; height: 30px; }
+  .brand em { font-style: italic; font-weight: 600; background: linear-gradient(100deg, #9a6418, #f7d27a 40%, #9a6418 60%, #f7d27a) 0 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 6s linear infinite; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  .spacer { flex: 1; }
+  .pill { font: 500 13px var(--sans); color: var(--muted); padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.7); border: 1px solid var(--edge); white-space: nowrap; }
+
+  main { position: relative; z-index: 1; max-width: 1040px; margin: 0 auto; padding: 26px 16px 70px; }
+  h2.title { margin: 6px 0 4px; font: italic 700 44px/1.05 var(--serif); letter-spacing: -.01em; }
+  .sub { margin: 0 0 22px; color: var(--muted); font: 15px var(--sans); }
+
+  .card { position: relative; background: var(--glass); border: 1px solid var(--rim); border-radius: 24px; padding: 20px 22px;
+    backdrop-filter: blur(16px); box-shadow: 0 30px 60px -30px rgba(120,80,20,.42), inset 0 1px 0 rgba(255,255,255,.95); overflow: hidden; }
+  .card::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.35) 50%, rgba(255,255,255,0) 60%); transform: translateX(-120%); transition: transform .9s; }
+  .card:hover::after { transform: translateX(120%); }
+  .lab { font: 600 12px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-bottom: 18px; }
+  .num { margin-top: 10px; font: italic 700 54px/1 var(--serif); background: linear-gradient(100deg, #7a4a00, #d9a441 55%, #7a4a00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hint { margin-top: 8px; font: 14px var(--sans); color: var(--muted); }
+  .charts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom: 16px; }
+  .bars { display: flex; align-items: flex-end; gap: 4px; height: 170px; margin-top: 14px; }
+  .bars div { flex: 1; min-width: 4px; border-radius: 8px 8px 3px 3px; position: relative; background: linear-gradient(#f7d27a, #b57a1f); box-shadow: 0 0 16px -4px rgba(243,199,90,.9); transition: filter .2s; }
+  .bars div:hover { filter: brightness(1.12); }
+  .bars div:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fffdf6; font: 12px var(--sans); padding: 4px 9px; border-radius: 9px; white-space: nowrap; margin-bottom: 6px; }
+  .axis { display: flex; justify-content: space-between; font: 12px var(--sans); color: var(--muted); margin-top: 8px; }
+  .hbar { display: grid; grid-template-columns: 110px 1fr 70px; gap: 12px; align-items: center; margin: 12px 0; font: 15px var(--sans); }
+  .track { background: rgba(181,122,31,.14); border-radius: 999px; height: 12px; overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #b57a1f, #f7d27a); box-shadow: 0 0 14px -2px rgba(243,199,90,.9); transition: width .6s cubic-bezier(.22,1,.36,1); }
+  .split { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 720px) { .split { grid-template-columns: 1fr; } h2.title { font-size: 36px; } .num { font-size: 44px; } }
+
+  /* Login */
+  .login { max-width: 420px; margin: 40px auto 0; text-align: center; }
+  .login .title { font: italic 700 40px var(--serif); margin: 0 0 6px; }
+  .field { display: block; width: 100%; font: 16px var(--sans); padding: 13px 16px; margin: 8px 0; border-radius: 16px; border: 1px solid var(--edge); background: rgba(255,253,246,.9); color: var(--ink); outline: none; }
+  .field:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(243,199,90,.3); }
+  button { font: 600 15px var(--sans); padding: 12px 22px; border-radius: 999px; border: 1px solid var(--gold); cursor: pointer; color: #fffdf6;
+    background: linear-gradient(180deg, #c08a2b, #9a6418); box-shadow: 0 12px 24px -12px rgba(154,100,24,.7), inset 0 1px 0 rgba(255,255,255,.35); transition: transform .15s, opacity .2s; }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .55; cursor: default; }
+  button.ghost { background: rgba(255,255,255,.7); color: var(--gold); box-shadow: none; }
+  a.back { font: 600 15px var(--sans); padding: 12px 22px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,255,255,.7); color: var(--gold); text-decoration: none; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .note { font: 14px var(--sans); color: var(--muted); margin: 10px 0 0; }
+  .err { color: #b3261e; }
+  .hidden { display: none !important; }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --ink: #f3e7cc; --muted: #d1ad65; --glass: rgba(38,29,14,.7); --rim: rgba(255,230,170,.16); --edge: rgba(233,178,74,.25); }
+    body:not([data-theme="light"]) { background: radial-gradient(1100px 760px at 78% -10%, #3a2a0e, transparent 70%), linear-gradient(160deg, #15120d, #0d0b08); }
+    .field { background: rgba(20,16,9,.9); color: #f3e7cc; }
+    button.ghost, .pill, a.back { background: rgba(255,255,255,.06); }
+    .num { background: linear-gradient(100deg, #f3d28a, #e9b24a 55%, #f3d28a); -webkit-background-clip: text; background-clip: text; }
+  }
+.tabs { display: flex; gap: 6px; margin: 0 0 20px; flex-wrap: wrap; }
+.tabs button { border: 1px solid rgba(154,100,24,.3); background: transparent; color: inherit; border-radius: 999px; padding: 8px 16px; cursor: pointer; font: inherit; }
+.tabs button.on { background: linear-gradient(180deg, #f7d27a, #d9a441); color: #3b2300; border-color: #d9a441; }
+.badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: #b4442b; color: #fff; font-size: 12px; text-align: center; }
+.report { display: grid; gap: 10px; margin-bottom: 14px; }
+.rhead { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; opacity: .8; }
+.who { font-weight: 700; }
+.rbody { margin: 0; font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rwhy { margin: 0; font-size: 13px; opacity: .85; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.act { border: 1px solid rgba(154,100,24,.35); background: rgba(255,253,246,.9); color: #5a3a08; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 13px; font-family: inherit; }
+.act.danger { background: #fbe3dc; border-color: #b4442b; color: #7a1d0a; }
+.act.ghost { background: transparent; }
+.utable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.utable th, .utable td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(154,100,24,.18); white-space: nowrap; }
+.utable th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(30,18,4,.45); display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.modal-card { margin: auto 0; }
+.modal-card { width: 100%; max-width: 760px; display: grid; gap: 14px; padding: 28px; font-size: 15px; }
+.modal-card .title { font-size: 30px; margin: 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.facts div { padding: 10px 12px; border-radius: 14px; background: rgba(217,164,65,.12); border: 1px solid rgba(217,164,65,.3); }
+.facts dt { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.facts dd { margin: 2px 0 0; font-weight: 600; font-size: 15px; }
+.history { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: rgba(0,0,0,.03); border: 1px solid rgba(154,100,24,.2); }
+.history p { margin: 0; }
+.history-row { font-size: 14px; }
+.modal-card textarea.field { font-size: 15px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.rich { min-height: 140px; line-height: 1.6; font: 16px/1.6 var(--serif); }
+.rich:empty::before { content: attr(data-placeholder); opacity: .5; }
+.rich:focus { white-space: pre-wrap; }
+.rt-light { font-weight: 300; }
+.rich h2 { font: 600 22px/1.25 var(--serif); margin: 6px 0; }
+.rich h3 { font: 600 18px/1.3 var(--serif); margin: 4px 0; }
+.fmt { display: flex; gap: 6px; flex-wrap: wrap; }
+.fmt .pill { padding: 6px 12px; font-size: 14px; }
+.fmt .pill:nth-child(1) { font-weight: 800; }
+.fmt .pill:nth-child(2) { font-style: italic; }
+.fmt .pill:nth-child(3) { text-decoration: underline; }
+.fmt .pill:nth-child(4) { font-weight: 300; }
+.pill { border: 1px solid rgba(154,100,24,.35); background: rgba(255,253,246,.9); color: #5a3a08; border-radius: 999px; padding: 9px 14px; cursor: pointer; font: 600 14px var(--sans); }
+.pill[aria-pressed="true"] { background: linear-gradient(180deg, #f7d27a, #d9a441); border-color: #d9a441; color: #3b2300; }
+.pill:focus-visible { outline: 2px solid #d9a441; outline-offset: 2px; }
+.modal-card .field { width: 100%; }
+.modal-card textarea.field { border-radius: 16px; padding: 12px 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d27a"/><stop offset="1" stop-color="#b57a1f"/></linearGradient></defs><path d="M256 96 V416 M160 202 H352" stroke="url(#g)" stroke-width="48" stroke-linecap="round" fill="none"/></svg>
+    <span>Scripture <em>owner</em></span>
+  </div>
+  <div class="spacer"></div>
+  <a class="back" href="/admin">Admin</a>
+  <a class="back" href="/">Back to Scripture</a>
+  <button class="ghost hidden" id="out" type="button">Sign out</button>
+</header>
+
+<main>
+  <section id="login" class="login">
+    <h2 class="title">Owner sign in</h2>
+    <p class="sub">Only the owner can manage admins here.</p>
+    <div class="card">
+      <input class="field" id="email" type="email" placeholder="Email" autocomplete="email">
+      <input class="field" id="pass" type="password" placeholder="Password" autocomplete="current-password">
+      <div class="row" style="justify-content:center;margin-top:8px"><button id="signin" type="button">Sign in</button></div>
+      <p class="note err" id="loginErr"></p>
+    </div>
+  </section>
+
+  <section id="ownerTab" class="hidden">
+    <h2 class="title">Admins</h2>
+    <p class="sub">Add an admin by their email. The email is used once to find the account and is not shown back to you.</p>
+    <div class="card">
+      <div class="row">
+        <input class="field" id="addEmail" type="email" placeholder="Email of the account to make admin" aria-label="Email" style="flex:1">
+        <button id="addBtn" type="button">Add admin</button>
+      </div>
+      <p class="note" id="addMsg"></p>
+    </div>
+    <p class="note err" id="listErr"></p>
+    <div class="card" style="overflow-x:auto;margin-top:14px"><table class="utable" id="admins"></table></div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL = "https://iwpxwrwrsxiehhqyzpdv.supabase.co";
+const SB_KEY = "sb_publishable_oAt9h0Gx6qOGQFs_N9fLAA_E15TVUUu";
+const client = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+const $ = id => document.getElementById(id);
+const short = id => 'Reader ' + String(id || '').slice(0, 4);
+
+async function loadAdmins() {
+  $('listErr').textContent = '';
+  const { data, error } = await client.rpc('owner_admins');
+  if (error) { $('listErr').textContent = error.message.includes('not the owner') ? 'This account is not the owner.' : error.message; return; }
+  const t = $('admins');
+  t.innerHTML = '<thead><tr><th>Name</th><th>Role</th><th></th></tr></thead><tbody></tbody>';
+  const body = t.querySelector('tbody');
+  if (!data.length) { body.innerHTML = '<tr><td colspan="3">No admins yet.</td></tr>'; return; }
+  data.forEach(a => {
+    const tr = document.createElement('tr');
+    const name = document.createElement('td'); name.textContent = a.username || short(a.user_id);
+    const role = document.createElement('td'); role.textContent = a.is_owner ? 'Owner' : 'Admin';
+    const act = document.createElement('td');
+    if (!a.is_owner) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'act danger'; b.textContent = 'Remove admin';
+      b.onclick = async () => {
+        if (!confirm('Remove admin access for this person?')) return;
+        const { error } = await client.rpc('owner_remove_admin', { target: a.user_id });
+        if (error) $('listErr').textContent = error.message; else loadAdmins();
+      };
+      act.append(b);
+    }
+    tr.append(name, role, act);
+    body.append(tr);
+  });
+}
+
+$('addBtn').onclick = async () => {
+  const email = $('addEmail').value.trim();
+  if (!email) { $('addMsg').textContent = 'Type an email first.'; return; }
+  $('addBtn').disabled = true;
+  const { data, error } = await client.rpc('owner_add_admin', { p_email: email });
+  $('addBtn').disabled = false;
+  if (error) { $('addMsg').textContent = error.message; return; }
+  $('addEmail').value = '';
+  $('addMsg').textContent = data;
+  loadAdmins();
+};
+
+async function show() {
+  const { data } = await client.auth.getSession();
+  const on = !!data.session;
+  $('login').classList.toggle('hidden', on);
+  $('ownerTab').classList.toggle('hidden', !on);
+  $('out').classList.toggle('hidden', !on);
+  if (on) loadAdmins();
+}
+$('signin').onclick = async () => {
+  $('loginErr').textContent = '';
+  const { error } = await client.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
+  if (error) { $('loginErr').textContent = error.message; return; }
+  $('pass').value = '';
+  show();
+};
+$('out').onclick = async () => { await client.auth.signOut(); show(); };
+show();
+</script>
+</body>
+</html>
