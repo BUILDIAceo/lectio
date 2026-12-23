@@ -111,6 +111,8 @@
 .rich:empty::before { content: attr(data-placeholder); opacity: .5; }
 .rich:focus { white-space: pre-wrap; }
 .rt-light { font-weight: 300; }
+.rich h2 { font: 600 22px/1.25 var(--serif); margin: 6px 0; }
+.rich h3 { font: 600 18px/1.3 var(--serif); margin: 4px 0; }
 .fmt { display: flex; gap: 6px; flex-wrap: wrap; }
 .fmt .pill { padding: 6px 12px; font-size: 14px; }
 .fmt .pill:nth-child(1) { font-weight: 800; }
@@ -342,6 +344,7 @@ function cleanHtml(html) {
       const tag = n.tagName.toLowerCase();
       if (tag === 'br') { into.append(document.createElement('br')); return; }
       let keep = null;
+      if (['h2', 'h3'].includes(tag)) { const h = document.createElement(tag); walk(n, h); into.append(h); return; }
       if (['b', 'strong'].includes(tag)) keep = 'b';
       else if (['i', 'em'].includes(tag)) keep = 'i';
       else if (tag === 'u') keep = 'u';
@@ -416,7 +419,8 @@ async function openForm(r, action) {
   message.dataset.placeholder = 'Message to the user. Say what happened and what to change.';
   const tools = document.createElement('div'); tools.className = 'fmt';
   const cmd = (name) => { message.focus(); document.execCommand(name); };
-  [['B', () => cmd('bold'), 'bold'], ['I', () => cmd('italic'), 'italic'], ['U', () => cmd('underline'), 'underline'],
+  [['H1', () => { message.focus(); document.execCommand('formatBlock', false, 'h2'); }, 'heading'], ['H2', () => { message.focus(); document.execCommand('formatBlock', false, 'h3'); }, 'subheading'],
+   ['B', () => cmd('bold'), 'bold'], ['I', () => cmd('italic'), 'italic'], ['U', () => cmd('underline'), 'underline'],
    ['Light', () => {
      message.focus();
      const sel = window.getSelection();
