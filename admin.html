@@ -78,6 +78,19 @@
     button.ghost, .pill, a.back { background: rgba(255,255,255,.06); }
     .num { background: linear-gradient(100deg, #f3d28a, #e9b24a 55%, #f3d28a); -webkit-background-clip: text; background-clip: text; }
   }
+.tabs { display: flex; gap: 6px; margin: 0 0 20px; flex-wrap: wrap; }
+.tabs button { border: 1px solid rgba(154,100,24,.3); background: transparent; color: inherit; border-radius: 999px; padding: 8px 16px; cursor: pointer; font: inherit; }
+.tabs button.on { background: linear-gradient(180deg, #f7d27a, #d9a441); color: #3b2300; border-color: #d9a441; }
+.badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: #b4442b; color: #fff; font-size: 12px; text-align: center; }
+.report { display: grid; gap: 10px; margin-bottom: 14px; }
+.rhead { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; opacity: .8; }
+.who { font-weight: 700; }
+.rbody { margin: 0; font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rwhy { margin: 0; font-size: 13px; opacity: .85; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.act { border: 1px solid rgba(154,100,24,.35); background: rgba(255,253,246,.9); color: #5a3a08; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 13px; font-family: inherit; }
+.act.danger { background: #fbe3dc; border-color: #b4442b; color: #7a1d0a; }
+.act.ghost { background: transparent; }
 </style>
 </head>
 <body>
@@ -106,6 +119,26 @@
       </div>
       <p class="note err" id="loginErr"></p>
     </div>
+  </section>
+
+  <nav class="tabs hidden" id="tabs">
+    <button type="button" data-tab="overview" class="on">Overview</button>
+    <button type="button" data-tab="reports">Reports <span class="badge" id="repCount"></span></button>
+    <button type="button" data-tab="bans">Bans</button>
+  </nav>
+
+  <section id="reportsTab" class="hidden">
+    <h2 class="title">Reports</h2>
+    <p class="sub">Reported posts, newest first. Take an action or dismiss the report. Admins cannot be actioned.</p>
+    <p class="note err" id="repErr"></p>
+    <div id="reports"></div>
+  </section>
+
+  <section id="bansTab" class="hidden">
+    <h2 class="title">Bans and warnings</h2>
+    <p class="sub">Who has been warned or banned, and when a ban ends. Lift a ban to remove it early.</p>
+    <p class="note err" id="banErr"></p>
+    <div id="bans"></div>
   </section>
 
   <section id="dash" class="hidden">
@@ -221,7 +254,8 @@ async function show() {
   $('login').classList.toggle('hidden', on);
   $('dash').classList.toggle('hidden', !on);
   ['updated', 'refresh', 'out'].forEach(id => $(id).classList.toggle('hidden', !on));
-  if (on) await load();
+  $('tabs').classList.toggle('hidden', !on);
+  if (on) { setTab('overview'); await load(); }
 }
 
 $('signin').onclick = async () => {
@@ -240,6 +274,92 @@ $('signup').onclick = async () => {
   if (data.session) { $('pass').value = ''; show(); }
   else $('loginErr').textContent = 'Check your email to confirm, then sign in. The owner then makes this account an admin.';
 };
+const ACTIONS = [['warning', 'Warn'], ['1d', '1 day'], ['2d', '2 days'], ['3d', '3 days'], ['7d', '7 days'], ['14d', '14 days'], ['forever', 'Forever']];
+const short = id => 'Reader ' + String(id || '').slice(0, 4);
+const fmt = t => t ? new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+function setTab(name) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  $('dash').classList.toggle('hidden', name !== 'overview');
+  $('reportsTab').classList.toggle('hidden', name !== 'reports');
+  $('bansTab').classList.toggle('hidden', name !== 'bans');
+  if (name === 'reports') loadReports();
+  if (name === 'bans') loadBans();
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+
+async function act(target, action, report) {
+  const why = window.prompt(action === 'warning' ? 'Reason for the warning (optional)' : 'Reason (optional, shown to admins only)', '') || null;
+  const { error } = await client.rpc('admin_act', { target, act: action, why, report: report || null });
+  if (error) { $('repErr').textContent = error.message; return false; }
+  return true;
+}
+
+async function loadReports() {
+  $('repErr').textContent = '';
+  const { data, error } = await client.rpc('admin_reports');
+  if (error) { $('repErr').textContent = error.message; return; }
+  $('repCount').textContent = data.length ? String(data.length) : '';
+  const box = $('reports');
+  if (!data.length) { box.innerHTML = '<p class="note">No open reports.</p>'; return; }
+  box.replaceChildren(...data.map(r => {
+    const card = document.createElement('div'); card.className = 'card report';
+    const head = document.createElement('div'); head.className = 'rhead';
+    head.innerHTML = '<span class="who"></span><span class="when"></span>';
+    head.children[0].textContent = r.author_id ? short(r.author_id) : 'Post removed';
+    head.children[1].textContent = fmt(r.reported_at) + ' · reported ' + Number(r.times_reported) + '×';
+    const body = document.createElement('p'); body.className = 'rbody';
+    body.textContent = r.post_body || '(this post has been deleted)';
+    const why = document.createElement('p'); why.className = 'rwhy';
+    why.textContent = 'Reason: ' + r.reason + (r.note ? ' — "' + r.note + '"' : '');
+    const row = document.createElement('div'); row.className = 'actions';
+    if (r.author_id) ACTIONS.forEach(([k, label]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (k === 'forever' ? ' danger' : '');
+      b.textContent = label;
+      b.onclick = async () => { if (await act(r.author_id, k, r.report_id)) loadReports(); };
+      row.append(b);
+    });
+    const dis = document.createElement('button'); dis.type = 'button'; dis.className = 'act ghost';
+    dis.textContent = 'Dismiss';
+    dis.onclick = async () => {
+      const { error } = await client.rpc('admin_dismiss', { report: r.report_id });
+      if (error) $('repErr').textContent = error.message; else loadReports();
+    };
+    row.append(dis);
+    card.append(head, body, why, row);
+    return card;
+  }));
+}
+
+async function loadBans() {
+  $('banErr').textContent = '';
+  const { data, error } = await client.rpc('admin_bans');
+  if (error) { $('banErr').textContent = error.message; return; }
+  const box = $('bans');
+  if (!data.length) { box.innerHTML = '<p class="note">No warnings or bans yet.</p>'; return; }
+  const now = Date.now();
+  box.replaceChildren(...data.map(b => {
+    const card = document.createElement('div'); card.className = 'card report';
+    const active = b.kind === 'warning' || !b.until || new Date(b.until).getTime() > now;
+    const label = b.kind === 'warning' ? 'Warning' : (!b.until ? 'Banned forever' : 'Banned until ' + fmt(b.until));
+    const head = document.createElement('div'); head.className = 'rhead';
+    head.innerHTML = '<span class="who"></span><span class="when"></span>';
+    head.children[0].textContent = short(b.user_id);
+    head.children[1].textContent = fmt(b.created_at);
+    const st = document.createElement('p'); st.className = 'rwhy';
+    st.textContent = label + (active ? '' : ' (ended)') + (b.reason ? ' · ' + b.reason : '');
+    const row = document.createElement('div'); row.className = 'actions';
+    const lift = document.createElement('button'); lift.type = 'button'; lift.className = 'act ghost';
+    lift.textContent = b.kind === 'warning' ? 'Remove warning' : 'Lift ban';
+    lift.onclick = async () => {
+      const { error } = await client.rpc('admin_lift', { ban: b.ban_id });
+      if (error) $('banErr').textContent = error.message; else loadBans();
+    };
+    row.append(lift);
+    card.append(head, st, row);
+    return card;
+  }));
+}
+
 $('refresh').onclick = load;
 $('out').onclick = async () => { await client.auth.signOut(); show(); };
 show();
