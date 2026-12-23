@@ -357,6 +357,7 @@ function cleanHtml(html) {
       if (tag === 'br') { into.append(document.createElement('br')); return; }
       let keep = null;
       if (['h2', 'h3'].includes(tag)) { const h = document.createElement(tag); walk(n, h); into.append(h); return; }
+      if (['div', 'p'].includes(tag)) { walk(n, into); into.append(document.createElement('br')); return; }
       if (['b', 'strong'].includes(tag)) keep = 'b';
       else if (['i', 'em'].includes(tag)) keep = 'i';
       else if (tag === 'u') keep = 'u';
