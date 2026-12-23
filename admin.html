@@ -94,6 +94,10 @@
 .utable { width: 100%; border-collapse: collapse; font-size: 14px; }
 .utable th, .utable td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(154,100,24,.18); white-space: nowrap; }
 .utable th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(30,18,4,.45); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
+.modal-card { width: 100%; max-width: 520px; display: grid; gap: 10px; }
+.modal-card .field { width: 100%; }
+.modal-card textarea.field { border-radius: 16px; padding: 12px 14px; }
 </style>
 </head>
 <body>
@@ -301,11 +305,48 @@ function setTab(name) {
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
-async function act(target, action, report) {
-  const why = window.prompt(action === 'warning' ? 'Reason for the warning (optional)' : 'Reason (optional, shown to admins only)', '') || null;
-  const { error } = await client.rpc('admin_act', { target, act: action, why, report: report || null });
-  if (error) { $('repErr').textContent = error.message; return false; }
-  return true;
+const REASONS = ['Spam', 'Harassment or bullying', 'Hate or contempt', 'Sexual content', 'Violence or threats', 'False information', 'Other'];
+const ACTION_LABEL = Object.fromEntries(ACTIONS);
+// A form for a warning or ban: time, reason, a message to the user, and the evidence kept for admins.
+function openForm(r, action) {
+  const overlay = document.createElement('div'); overlay.className = 'modal';
+  const card = document.createElement('div'); card.className = 'card modal-card';
+  const h = document.createElement('h2'); h.className = 'title'; h.textContent = 'Take action';
+  const sub = document.createElement('p'); sub.className = 'sub'; sub.textContent = 'The user sees the reason and the message. The evidence stays with admins.';
+  const lab = t => { const l = document.createElement('label'); l.className = 'lab'; l.textContent = t; return l; };
+  const act = document.createElement('select'); act.className = 'field';
+  ACTIONS.forEach(([k, label]) => act.append(new Option(k === 'warning' ? 'Warning' : (label === 'Forever' ? 'Ban forever' : 'Ban for ' + label), k)));
+  act.value = action;
+  const ends = document.createElement('p'); ends.className = 'note';
+  const showEnds = () => {
+    const v = act.value; const days = { '1d': 1, '2d': 2, '3d': 3, '7d': 7, '14d': 14 }[v];
+    ends.textContent = v === 'warning' ? 'A warning. Posting stays allowed.' : (v === 'forever' ? 'Posting is blocked permanently.' : 'Posting is blocked until ' + new Date(Date.now() + days * 86400000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.');
+  };
+  act.onchange = showEnds; showEnds();
+  const reason = document.createElement('select'); reason.className = 'field';
+  REASONS.forEach(x => reason.append(new Option(x, x)));
+  reason.value = r.reason && REASONS.includes(r.reason) ? r.reason : 'Other';
+  const message = document.createElement('textarea'); message.className = 'field'; message.rows = 4; message.maxLength = 1000;
+  message.placeholder = 'Message to the user, in your own words. Say what happened and what to change.';
+  const evidence = document.createElement('textarea'); evidence.className = 'field'; evidence.rows = 6; evidence.maxLength = 4000;
+  evidence.value = (r.post_body ? 'Reported post:\n"' + r.post_body + '"\n\n' : '') + 'Report: ' + r.reason + (r.note ? ' — ' + r.note : '') + '\nReported ' + Number(r.times_reported) + ' time(s).';
+  const err = document.createElement('p'); err.className = 'note err';
+  const row = document.createElement('div'); row.className = 'actions';
+  const go = document.createElement('button'); go.type = 'button'; go.className = 'act danger'; go.textContent = 'Confirm';
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'act ghost'; cancel.textContent = 'Cancel';
+  cancel.onclick = () => overlay.remove();
+  go.onclick = async () => {
+    if (!message.value.trim()) { err.textContent = 'Write a message to the user.'; return; }
+    go.disabled = true;
+    const { error } = await client.rpc('admin_act', { target: r.author_id, act: act.value, why: reason.value, message: message.value.trim(), evidence: evidence.value.trim() || null, report: r.report_id });
+    if (error) { err.textContent = error.message; go.disabled = false; return; }
+    overlay.remove(); loadReports();
+  };
+  row.append(go, cancel);
+  card.append(h, sub, lab('Action'), act, ends, lab('Reason'), reason, lab('Message to the user'), message, lab('Evidence (admins only)'), evidence, err, row);
+  overlay.append(card);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  document.body.append(overlay);
 }
 
 async function loadReports() {
@@ -329,7 +370,7 @@ async function loadReports() {
     if (r.author_id) ACTIONS.forEach(([k, label]) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (k === 'forever' ? ' danger' : '');
       b.textContent = label;
-      b.onclick = async () => { if (await act(r.author_id, k, r.report_id)) loadReports(); };
+      b.onclick = () => openForm(r, k);
       row.append(b);
     });
     const dis = document.createElement('button'); dis.type = 'button'; dis.className = 'act ghost';
