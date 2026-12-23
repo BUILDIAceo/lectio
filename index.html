@@ -492,6 +492,8 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .folder .opt-group { margin: 12px 14px 14px; }
 .folder .opt-group h3 { display: none; }
 /* Bible version pills: clear colours in light and dark */
+.opt[hidden], .folder[hidden] { display: none !important; }
+.tr-search { margin: 0 0 14px; width: 100%; }
 .bible-tree .opt { background: rgba(255,253,246,.95); border: 1px solid rgba(154,100,24,.3); color: #5a3a08; font-weight: 600; box-shadow: 0 4px 12px -8px rgba(154,100,24,.5); }
 .bible-tree .opt[aria-pressed="true"] { background: linear-gradient(180deg, #f7d27a, #d9a441); color: #3b2300; border-color: #d9a441; }
 .dark .bible-tree .opt { background: linear-gradient(180deg, rgba(247,210,122,.32), rgba(217,164,65,.22)); border-color: rgba(247,210,122,.7); color: #fff3cc; box-shadow: 0 0 0 1px rgba(247,210,122,.08), 0 6px 16px -10px rgba(247,210,122,.6); }
@@ -530,6 +532,21 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .study-heads { display: grid; gap: 6px; }
 .study-head { margin: 0; font: italic 600 16px var(--serif); color: var(--gold); }
 .study-out { font: 16px/1.62 var(--serif); color: var(--ink); }
+.study-hero { padding: 26px 24px; background: linear-gradient(160deg, rgba(247,210,122,.28), rgba(255,255,255,.15) 60%); }
+.study-title { margin: 2px 0 6px; font: 700 40px/1.05 var(--serif); color: var(--ink); text-transform: capitalize; }
+.study-sub { margin: 10px 0 2px; font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.study-step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--glass-edge, rgba(0,0,0,.08)); }
+.study-num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 15px var(--sans); color: #3b2300; background: linear-gradient(180deg, #f7d27a, #d9a441); }
+.study-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.study-out p { margin: 0 0 12px; }
+.study-out strong { color: var(--gold); }
+.profile-hero { height: 168px; }
+.profile-av { bottom: -60px; }
+.profile-body h2 { font-size: 36px; }
+.profile-bio { border-left: 3px solid #d9a441; border-radius: 4px 18px 18px 4px; margin: 0; font-style: italic; }
+.profile-joined { margin: 0; font: 14px var(--sans); color: var(--muted); }
+.profile-post { border-radius: 18px; padding: 16px 18px; }
+.profile-feed-title { font-size: 11px; }
 /* Safety */
 .comm-report { opacity: .5; padding: 4px 6px; }
 .comm-report:hover, .comm-report:focus-visible { opacity: 1; }
@@ -1007,6 +1024,23 @@ setCont("Oceania", "bis chk haw hmo hui kbq kij kos kpg ksd meu mri mps msy pon 
 async function loadBibleTree(slot, onPick) {
   const wrap = el("section", "opt-group bible-tree");
   wrap.append(el("h3", null, "Bible version"));
+  // Search: filters the version pills by name or language and opens folders with matches.
+  const search = el("input", "field tr-search");
+  search.type = "search"; search.placeholder = "Search translations, e.g. ESV, Spanish, Luther";
+  search.setAttribute("aria-label", "Search translations");
+  search.oninput = () => {
+    const q = search.value.trim().toLowerCase();
+    wrap.querySelectorAll(".opt").forEach(b => {
+      const langName = (b.closest(".folder") && b.closest(".folder").dataset.lang) || "";
+      b.hidden = !!q && !(b.textContent.toLowerCase().includes(q) || langName.includes(q));
+    });
+    wrap.querySelectorAll(".folder").forEach(f => {
+      const hits = f.querySelectorAll(".opt:not([hidden])").length;
+      f.hidden = !!q && hits === 0;
+      if (q && hits) f.open = true;
+    });
+  };
+  wrap.append(search);
   slot.replaceChildren(wrap);
   const items = [];
   const seen = new Set();
@@ -1030,6 +1064,7 @@ async function loadBibleTree(slot, onPick) {
       inCont.forEach(i => { if (!byLang.has(i.lang)) byLang.set(i.lang, { name: i.langName, list: [] }); byLang.get(i.lang).list.push(i); });
       [...byLang.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).forEach(([code, g]) => {
         const langBox = el("details", "folder");
+        langBox.dataset.lang = g.name.toLowerCase();
         langBox.open = false; // every language starts closed
         langBox.append(el("summary", null, g.name + " (" + g.list.length + ")"),
           optGroup("", g.list.map(i => [i.key, i.label]), trKey, onPick));
@@ -2303,24 +2338,33 @@ function renderStudy(main) {
   const b = view.book, c = view.chapter, key = b + " " + c;
   main.append(el("h2", "section", "Study"));
 
-  const head = el("section", "glass card study-card");
-  head.append(el("p", "eyebrow", "Chapter"), el("h2", null, key));
+  const head = el("section", "glass card study-card study-hero");
+  head.append(el("p", "eyebrow", "Chapter " + c), el("h2", "study-title", b));
   const heads = el("div", "study-heads");
-  head.append(heads);
+  head.append(el("p", "study-sub", "Sections of this chapter"), heads);
   main.append(head);
   studyHeadings(b, c).then(list => {
-    heads.replaceChildren(...list.map(h => el("p", "study-head", h)));
+    heads.replaceChildren(...list.map((h, i) => {
+      const row = el("div", "study-step");
+      row.append(el("span", "study-num", String(i + 1)), el("p", "study-head", h));
+      return row;
+    }));
     if (!list.length) heads.append(el("p", "opt-note", "This chapter has no section headings."));
   }).catch(() => heads.replaceChildren(el("p", "opt-note", "Section headings could not load.")));
 
   const card = el("section", "glass card study-card");
-  card.append(el("p", "eyebrow", "Explanation"));
+  const top = el("div", "study-top");
+  top.append(el("p", "eyebrow", "Explanation"));
   const out = el("div", "study-out");
-  card.append(out);
+  card.append(top, out);
   main.append(card);
   const saved = studyCache()[key];
-  if (saved) renderOverview(out, saved.text);
-  else {
+  if (saved) {
+    renderOverview(out, saved.text);
+    const again = el("button", "btn ghost", "Write it again"); again.type = "button"; again.style.justifySelf = "start";
+    again.onclick = () => { again.remove(); makeExplanation(out, b, c); };
+    card.append(again);
+  } else {
     const go = el("button", "btn", "Explain this chapter"); go.type = "button"; go.style.justifySelf = "start";
     go.onclick = () => { go.remove(); makeExplanation(out, b, c); };
     card.append(go);
@@ -2519,10 +2563,12 @@ async function renderProfile(main, uid) {
     if (!hidden && prof.faith && prof.faith !== "Not specified") body.append(el("span", "faith-chip", prof.faith));
     const stats = el("div", "profile-stats");
     stats.append(stat(rows.length, rows.length === 1 ? "post" : "posts"));
-    body.append(stats, el("p", "profile-bio", hidden ? "This person keeps their details private." : (prof.bio || "No description yet.")));
+    const joined = el("p", "profile-joined", hidden ? "" : (prof.bio ? "" : "Still getting to know the community."));
+    body.append(stats, el("blockquote", "profile-bio", hidden ? "This person keeps their details private." : (prof.bio || "No description yet.")));
+    if (joined.textContent) body.append(joined);
 
     const feed = el("div", "profile-feed");
-    feed.append(el("p", "profile-feed-title", "Recent posts"));
+    feed.append(el("p", "profile-feed-title", "Recent posts · " + rows.length));
     if (!rows.length) feed.append(el("p", "opt-note", "No posts yet."));
     rows.forEach(r => {
       const item = el("article", "profile-post");
