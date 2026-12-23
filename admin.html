@@ -107,6 +107,10 @@
 .history-row { font-size: 14px; }
 .modal-card textarea.field { font-size: 15px; }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.rich { min-height: 140px; line-height: 1.6; font: 16px/1.6 var(--serif); }
+.rich:empty::before { content: attr(data-placeholder); opacity: .5; }
+.rich:focus { white-space: pre-wrap; }
+.rt-light { font-weight: 300; }
 .fmt { display: flex; gap: 6px; flex-wrap: wrap; }
 .fmt .pill { padding: 6px 12px; font-size: 14px; }
 .fmt .pill:nth-child(1) { font-weight: 800; }
@@ -327,6 +331,32 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(
 
 const REASONS = ['Spam', 'Harassment or bullying', 'Hate or contempt', 'Sexual content', 'Violence or threats', 'False information', 'Other'];
 const ACTION_LABEL = Object.fromEntries(ACTIONS);
+// Keeps only the formatting we allow: bold, italic, underline, light weight and line breaks.
+function cleanHtml(html) {
+  const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+  const out = document.createElement('div');
+  const walk = (node, into) => {
+    node.childNodes.forEach(n => {
+      if (n.nodeType === 3) { into.append(document.createTextNode(n.textContent)); return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName.toLowerCase();
+      if (tag === 'br') { into.append(document.createElement('br')); return; }
+      let keep = null;
+      if (['b', 'strong'].includes(tag)) keep = 'b';
+      else if (['i', 'em'].includes(tag)) keep = 'i';
+      else if (tag === 'u') keep = 'u';
+      else if (tag === 'span' && n.classList.contains('rt-light')) keep = 'span';
+      const target = keep ? document.createElement(keep) : into;
+      if (keep === 'span') target.className = 'rt-light';
+      if (['div', 'p'].includes(tag) && into !== out) into.append(document.createElement('br'));
+      walk(n, target);
+      if (keep) into.append(target);
+    });
+  };
+  walk(doc.body.firstChild, out);
+  return out.innerHTML.replace(/(<br>)+$/, '').trim();
+}
+
 // A form for a warning or ban: time, reason, a message to the user, and the evidence kept for admins.
 async function openForm(r, action) {
   const overlay = document.createElement('div'); overlay.className = 'modal';
@@ -380,19 +410,25 @@ async function openForm(r, action) {
   };
   showEnds();
   const reason = pillGroup(REASONS.map(x => [x, x]), r.reason && REASONS.includes(r.reason) ? r.reason : 'Other', () => {});
-  const message = document.createElement('textarea'); message.className = 'field'; message.rows = 6;
-  // Formatting: wraps the selected text in markers the user's popup understands.
-  const wrap = (open, close) => {
-    const a = message.selectionStart, b = message.selectionEnd, v = message.value;
-    const sel = v.slice(a, b) || 'text';
-    message.value = v.slice(0, a) + open + sel + close + v.slice(b);
-    message.focus(); message.setSelectionRange(a + open.length, a + open.length + sel.length);
-  };
+  // A live editor: B, I, U and Light change the text as you type. What is saved is the formatted HTML, cleaned.
+  const message = document.createElement('div'); message.className = 'field rich'; message.contentEditable = 'true';
+  message.setAttribute('role', 'textbox'); message.setAttribute('aria-multiline', 'true');
+  message.dataset.placeholder = 'Message to the user. Say what happened and what to change.';
   const tools = document.createElement('div'); tools.className = 'fmt';
-  [['B', '**', '**', 'bold'], ['I', '*', '*', 'italic'], ['U', '__', '__', 'underline'], ['Light', '~~', '~~', 'light weight']].forEach(([label, o, c, title]) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.textContent = label; b.title = title;
-    b.onclick = () => wrap(o, c);
-    tools.append(b);
+  const cmd = (name) => { message.focus(); document.execCommand(name); };
+  [['B', () => cmd('bold'), 'bold'], ['I', () => cmd('italic'), 'italic'], ['U', () => cmd('underline'), 'underline'],
+   ['Light', () => {
+     message.focus();
+     const sel = window.getSelection();
+     if (!sel.rangeCount || sel.isCollapsed) return;
+     const range = sel.getRangeAt(0);
+     const span = document.createElement('span'); span.className = 'rt-light';
+     try { range.surroundContents(span); } catch (e) { span.append(range.extractContents()); range.insertNode(span); }
+   }, 'light weight']].forEach(([label, go, title]) => {
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'pill'; btn.textContent = label; btn.title = title;
+    btn.onmousedown = e => e.preventDefault();  // keep the text selected
+    btn.onclick = go;
+    tools.append(btn);
   });
   message.placeholder = 'Message to the user, in your own words. Say what happened and what to change.';
   const evidence = document.createElement('textarea'); evidence.className = 'field'; evidence.rows = 6; evidence.maxLength = 4000;
@@ -403,9 +439,9 @@ async function openForm(r, action) {
   const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'act ghost'; cancel.textContent = 'Cancel';
   cancel.onclick = () => overlay.remove();
   go.onclick = async () => {
-    if (!message.value.trim()) { err.textContent = 'Write a message to the user.'; return; }
+    if (!message.textContent.trim()) { err.textContent = 'Write a message to the user.'; return; }
     go.disabled = true;
-    const { error } = await client.rpc('admin_act', { target: r.author_id, act: act.value, why: reason.value, message: message.value.trim(), evidence: evidence.value.trim() || null, report: r.report_id });
+    const { error } = await client.rpc('admin_act', { target: r.author_id, act: act.value, why: reason.value, message: cleanHtml(message.innerHTML), evidence: evidence.value.trim() || null, report: r.report_id });
     if (error) { err.textContent = error.message; go.disabled = false; return; }
     overlay.remove(); loadReports();
   };

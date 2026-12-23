@@ -993,6 +993,34 @@ function richText(text) {
   });
   return frag;
 }
+// Shows the formatted HTML from the admin editor, allowing only bold, italic, underline, light weight and line breaks.
+function richHtml(html) {
+  const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+  const frag = document.createDocumentFragment();
+  const walk = (node, into) => {
+    node.childNodes.forEach(n => {
+      if (n.nodeType === 3) { into.append(document.createTextNode(n.textContent)); return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName.toLowerCase();
+      if (tag === 'br') { into.append(document.createElement('br')); return; }
+      let keep = null;
+      if (tag === 'b' || tag === 'strong') keep = 'strong';
+      else if (tag === 'i' || tag === 'em') keep = 'em';
+      else if (tag === 'u') keep = 'u';
+      else if (tag === 'span' && n.classList.contains('rt-light')) keep = 'span';
+      if (keep) {
+        const t = document.createElement(keep);
+        if (keep === 'span') t.className = 'rt-light';
+        walk(n, t); into.append(t);
+      } else {
+        walk(n, into);
+        if (['div', 'p'].includes(tag)) into.append(document.createElement('br'));
+      }
+    });
+  };
+  walk(doc.body.firstChild, frag);
+  return frag;
+}
 function showNotices(list) {
   if (!list.length || document.querySelector(".notice-overlay")) return;
   const overlay = el("div", "notice-overlay");
@@ -1007,7 +1035,9 @@ function showNotices(list) {
       el("h2", null, isBan ? "You cannot post " + when : "Please keep the community kind"),
       el("p", "opt-note", isBan ? "A moderator has restricted posting on your account." : "A moderator has sent you a warning about your posts."),
       n.reason ? el("p", "notice-reason", "Reason: " + n.reason) : el("span"),
-      ...(n.message ? n.message.split(/\n\s*\n|\n/).map(t => t.trim()).filter(Boolean).map(t => { const p = el("p", "notice-message"); p.append(richText(t)); return p; }) : [el("span")]),
+      ...(n.message ? (/<[a-z]/i.test(n.message)
+          ? [(() => { const p = el("div", "notice-message"); p.append(richHtml(n.message)); return p; })()]
+          : n.message.split(/\n\s*\n|\n/).map(t => t.trim()).filter(Boolean).map(t => { const p = el("p", "notice-message"); p.append(richText(t)); return p; })) : [el("span")]),
       ...(n.evidence ? [el("p", "notice-label", "Evidence"), (() => { const pre = el("div", "notice-evidence"); pre.append(richText(n.evidence)); return pre; })()] : []),
       el("p", "opt-note", "Repeated breaches can lead to a longer restriction."));
     const ok = el("button", "btn", i + 1 < list.length ? "Next" : "I understand"); ok.type = "button"; ok.style.justifySelf = "start";
