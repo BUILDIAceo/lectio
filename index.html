@@ -757,6 +757,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .notice-label { margin: 6px 0 0; font: 700 11px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .notice-evidence { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(0,0,0,.04); border: 1px solid rgba(154,100,24,.2); font: 14px/1.55 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
 .notice-card { max-height: 88vh; overflow-y: auto; }
+.rt-u { text-decoration: underline; text-underline-offset: 3px; }
+.rt-light { font-weight: 300; }
 </style>
 </head>
 <body>
@@ -974,6 +976,23 @@ async function checkNotices() {
   } catch (e) { return; }
   showNotices(list);
 }
+// Turns the simple markers from the admin form into formatted text. Everything else is shown as typed.
+// **bold**  *italic*  __underline__  ~~light~~
+function richText(text) {
+  const frag = document.createDocumentFragment();
+  const parts = String(text).split(/(\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*)/);
+  parts.forEach(t => {
+    if (!t) return;
+    let node;
+    if (/^\*\*[^*]+\*\*$/.test(t)) { node = el("strong", null, t.slice(2, -2)); }
+    else if (/^__[^_]+__$/.test(t)) { node = el("span", "rt-u", t.slice(2, -2)); }
+    else if (/^~~[^~]+~~$/.test(t)) { node = el("span", "rt-light", t.slice(2, -2)); }
+    else if (/^\*[^*]+\*$/.test(t)) { node = el("em", null, t.slice(1, -1)); }
+    else node = document.createTextNode(t);
+    frag.append(node);
+  });
+  return frag;
+}
 function showNotices(list) {
   if (!list.length || document.querySelector(".notice-overlay")) return;
   const overlay = el("div", "notice-overlay");
@@ -988,8 +1007,8 @@ function showNotices(list) {
       el("h2", null, isBan ? "You cannot post " + when : "Please keep the community kind"),
       el("p", "opt-note", isBan ? "A moderator has restricted posting on your account." : "A moderator has sent you a warning about your posts."),
       n.reason ? el("p", "notice-reason", "Reason: " + n.reason) : el("span"),
-      ...(n.message ? n.message.split(/\n\s*\n|\n/).map(t => t.trim()).filter(Boolean).map(t => el("p", "notice-message", t)) : [el("span")]),
-      ...(n.evidence ? [el("p", "notice-label", "Evidence"), el("pre", "notice-evidence", n.evidence)] : []),
+      ...(n.message ? n.message.split(/\n\s*\n|\n/).map(t => t.trim()).filter(Boolean).map(t => { const p = el("p", "notice-message"); p.append(richText(t)); return p; }) : [el("span")]),
+      ...(n.evidence ? [el("p", "notice-label", "Evidence"), (() => { const pre = el("div", "notice-evidence"); pre.append(richText(n.evidence)); return pre; })()] : []),
       el("p", "opt-note", "Repeated breaches can lead to a longer restriction."));
     const ok = el("button", "btn", i + 1 < list.length ? "Next" : "I understand"); ok.type = "button"; ok.style.justifySelf = "start";
     ok.onclick = async () => {
