@@ -550,6 +550,24 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .profile-joined { margin: 0; font: 14px var(--sans); color: var(--muted); }
 .profile-post { border-radius: 18px; padding: 16px 18px; }
 .profile-feed-title { font-size: 11px; }
+.subject-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.subject-row .opt { flex: 0 0 auto; width: auto; white-space: nowrap; scroll-snap-align: start; padding: 10px 18px; }
+.test-setup { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 10px; align-items: center; }
+@media (max-width: 560px) { .test-setup { grid-template-columns: 1fr; } }
+.profile-card { background: linear-gradient(180deg, var(--glass-strong, rgba(255,255,255,.75)), var(--glass, rgba(255,255,255,.5))); }
+.profile-hero { height: 180px; }
+.profile-body { padding: 70px 28px 20px; gap: 12px; }
+.profile-body h2 { font: 700 42px/1.05 var(--serif); letter-spacing: -.01em; }
+.profile-stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.profile-stat { flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.5); border: 1px solid var(--glass-edge, rgba(0,0,0,.08)); }
+.dark .profile-stat { background: rgba(255,255,255,.05); }
+.profile-stat b { font: 700 26px/1 var(--serif); }
+.profile-bio { font-size: 18px; padding: 18px 20px; }
+.profile-feed { padding: 22px 24px 26px; max-height: 360px; }
+.profile-post { border-left: 4px solid #d9a441; border-radius: 6px 18px 18px 6px; background: rgba(255,255,255,.6); }
+.dark .profile-post { background: rgba(255,255,255,.06); }
+.profile-post .comm-body { font: 16px/1.55 var(--serif); }
+.profile-feed-title { font-size: 12px; margin-bottom: 6px; }
 /* Safety */
 .comm-report { opacity: .5; padding: 4px 6px; }
 .comm-report:hover, .comm-report:focus-visible { opacity: 1; }
@@ -1588,13 +1606,22 @@ const VOICE_PRESETS = {
   male: /daniel|alex|fred|tom|david|google uk english male|male|oliver|arthur/i
 };
 // The first English voice matching a preset; falls back to any English voice.
+// The language of the translation being read (en, es, fr, de, ru, el, ...).
+function speechLang() { const t = TRANSLATIONS[trKey]; return ((t && t.lang) || "en").toLowerCase(); }
+// Voices installed for that language. Falls back to English only if none exist.
+function langVoices() {
+  const L = speechLang();
+  const all = voiceList();
+  const pool = all.filter(v => v.lang.toLowerCase().replace("_", "-").startsWith(L));
+  return pool.length ? pool : all.filter(v => /^en/i.test(v.lang));
+}
 function presetVoice(kind) {
-  const en = voiceList().filter(v => /^en/i.test(v.lang));
-  return en.find(v => VOICE_PRESETS[kind].test(v.name)) || en[0] || null;
+  const pool = langVoices();
+  return pool.find(v => VOICE_PRESETS[kind].test(v.name)) || pool[0] || null;
 }
 const pickVoice = () => {
   if (voiceName && voiceName.startsWith("preset:")) return presetVoice(voiceName.slice(7));
-  return voiceList().find(v => v.name === voiceName) || presetVoice("female");
+  return langVoices().find(v => v.name === voiceName) || presetVoice("female");
 };
 function stopSpeech() {
   const was = speaking;
@@ -1641,6 +1668,7 @@ function speakFrom(idx) {
     u.rate = rate;
     const voice = pickVoice();
     if (voice) u.voice = voice;
+    u.lang = speechLang();
     u.onend = () => { if (my !== runId) return; i++; step(); };
     u.onerror = () => { if (my === runId) stopSpeech(); };
     try { speechSynthesis.speak(u); } catch { stopSpeech(); }
@@ -2349,7 +2377,7 @@ let studySubject = null;
 function renderSubjects(main) {
   const card = el("section", "glass card study-card");
   card.append(el("p", "eyebrow", "Subjects"));
-  const grid = el("div", "opt-grid");
+  const grid = el("div", "subject-row");
   STUDY_SUBJECTS.forEach(name => {
     const b = el("button", "opt", name); b.type = "button";
     b.setAttribute("aria-pressed", String(name === studySubject));
@@ -2382,28 +2410,62 @@ function renderSubjects(main) {
   if (saved) renderOverview(out, saved.text);
   else explain();
 
-  const testBtn = el("button", "btn", "Practice test with mark scheme"); testBtn.type = "button"; testBtn.style.justifySelf = "start";
+  const setup = el("div", "test-setup");
+  const lenSel = el("select", "field"); lenSel.setAttribute("aria-label", "Test length");
+  [["3", "Short: 3 questions"], ["4", "Standard: 4 questions"], ["6", "Long: 6 questions"]].forEach(([v, t]) => lenSel.append(new Option(t, v)));
+  lenSel.value = "4";
+  const diffSel = el("select", "field"); diffSel.setAttribute("aria-label", "Difficulty");
+  [["easy", "Easier: plain questions"], ["standard", "Standard: exam style"], ["hard", "Harder: Evaluate and Discuss"]].forEach(([v, t]) => diffSel.append(new Option(t, v)));
+  diffSel.value = "standard";
+  setup.append(el("span", "uname-label", "Length"), lenSel, el("span", "uname-label", "Difficulty"), diffSel);
+  const testBtn = el("button", "btn", "Start a practice test"); testBtn.type = "button"; testBtn.style.justifySelf = "start";
+  topic.append(setup, testBtn);
+
   testBtn.onclick = () => {
-    testBtn.remove();
+    const n = lenSel.value, level = diffSel.value;
+    const diffText = { easy: "Make the questions plain and short, with clear command words like Describe or Identify.",
+      standard: "Use real exam command words: Describe, Explain, Assess, Evaluate.",
+      hard: "Make them demanding: use Evaluate and Discuss, and include a question that asks for a reasoned conclusion." }[level];
+    testBtn.disabled = true;
     tests.replaceChildren(loadingEl("Writing the test"));
     askAI("Write a GCSE Religious Studies practice test on '" + studySubject + "' in the style of AQA or Edexcel papers. " +
-      "Write exactly 4 questions: one 2-mark, one 4-mark, one 5-mark (with 'Evaluate' or 'Discuss') and one 8-mark extended question with 'Evaluate'. " +
-      "Show each question with its marks in brackets, like **(4 marks)**. Then write the line ---MARK SCHEME--- and give, for each question, the marking points a examiner would award, with the number of marks available.",
+      "Write exactly " + n + " questions, with the marks for each in brackets, like **(4 marks)**, using a mix of 2, 4, 5 and 8 marks. " + diffText + " " +
+      "Do not give answers in the questions. Then write the line ---MARK SCHEME--- and give, for each question, the marking points an examiner would award, with the number of marks available.",
       { modelTier: "quick" }).then(r => {
       const text = (r && r.text) || "";
       if (!text) throw new Error("empty");
       const parts = text.split("---MARK SCHEME---");
+      const qText = parts[0].trim(), scheme = (parts[1] || "").trim();
       const qs = el("div", "study-out");
-      renderOverview(qs, parts[0].trim());
-      const scheme = el("details", "study-scheme");
-      scheme.append(el("summary", null, "Show the mark scheme"));
+      renderOverview(qs, qText);
+      const ansBox = el("textarea", "field comm-input"); ansBox.rows = 10; ansBox.maxLength = 6000;
+      ansBox.placeholder = "Type your answers here, numbered to match the questions";
+      ansBox.setAttribute("aria-label", "Your answers");
+      const mark = el("button", "btn", "Mark my answers"); mark.type = "button"; mark.style.justifySelf = "start";
+      const result = el("div", "study-out");
+      mark.onclick = () => {
+        const ans = ansBox.value.trim();
+        if (ans.length < 20) { result.replaceChildren(el("p", "opt-note", "Write your answers first.")); return; }
+        mark.disabled = true; result.replaceChildren(loadingEl("Marking"));
+        askAI("You are a GCSE Religious Studies examiner. Mark the student's answers to this test against the mark scheme. " +
+          "For each question give the marks awarded out of the total, what they did well, and one thing to add. Then give an overall grade on the 9 to 1 scale and its A* to U equivalent. " +
+          "Use Markdown with a bold lead-in for each question.\n\nTEST:\n" + qText + "\n\nMARK SCHEME:\n" + scheme + "\n\nSTUDENT ANSWERS:\n" + ans,
+          { modelTier: "quick" }).then(rr => {
+          const t2 = (rr && rr.text) || "";
+          if (!t2) throw new Error("empty");
+          renderOverview(result, t2, true);
+        }).catch(e => result.textContent = (e && FRIENDLY[e.code]) || "The answers could not be marked. Try again later.")
+          .finally(() => mark.disabled = false);
+      };
+      const scheme_el = el("details", "study-scheme");
+      scheme_el.append(el("summary", null, "Show the mark scheme"));
       const sc = el("div", "study-out");
-      renderOverview(sc, (parts[1] || "The mark scheme could not be shown.").trim());
-      scheme.append(sc);
-      tests.replaceChildren(qs, scheme);
-    }).catch(e => { tests.replaceChildren(el("p", "opt-note err", (e && FRIENDLY[e.code]) || "The test could not be written. Try again later.")); });
+      renderOverview(sc, scheme || "The mark scheme could not be shown.");
+      scheme_el.append(sc);
+      tests.replaceChildren(qs, ansBox, mark, result, scheme_el);
+    }).catch(e => { tests.replaceChildren(el("p", "opt-note err", (e && FRIENDLY[e.code]) || "The test could not be written. Try again later.")); })
+      .finally(() => testBtn.disabled = false);
   };
-  topic.append(testBtn);
 }
 
 // PEEZ(L) writing guide: Point, Evidence, Explain, Zoom, with an optional Link. Students paste an answer for feedback.
@@ -2446,43 +2508,9 @@ function renderPeez(main) {
 }
 
 function renderStudy(main) {
-  const b = view.book, c = view.chapter, key = b + " " + c;
   main.append(el("h2", "section", "Study"));
   renderPeez(main);
   renderSubjects(main);
-  main.append(el("p", "eyebrow", "Read a chapter"));
-
-  const head = el("section", "glass card study-card study-hero");
-  head.append(el("p", "eyebrow", "Chapter " + c), el("h2", "study-title", b));
-  const heads = el("div", "study-heads");
-  head.append(el("p", "study-sub", "Sections of this chapter"), heads);
-  main.append(head);
-  studyHeadings(b, c).then(list => {
-    heads.replaceChildren(...list.map((h, i) => {
-      const row = el("div", "study-step");
-      row.append(el("span", "study-num", String(i + 1)), el("p", "study-head", h));
-      return row;
-    }));
-    if (!list.length) heads.append(el("p", "opt-note", "This chapter has no section headings."));
-  }).catch(() => heads.replaceChildren(el("p", "opt-note", "Section headings could not load.")));
-
-  const card = el("section", "glass card study-card");
-  const top = el("div", "study-top");
-  top.append(el("p", "eyebrow", "Explanation"));
-  const out = el("div", "study-out");
-  card.append(top, out);
-  main.append(card);
-  const saved = studyCache()[key];
-  if (saved) {
-    renderOverview(out, saved.text);
-    const again = el("button", "btn ghost", "Write it again"); again.type = "button"; again.style.justifySelf = "start";
-    again.onclick = () => { again.remove(); makeExplanation(out, b, c); };
-    card.append(again);
-  } else {
-    const go = el("button", "btn", "Explain this chapter"); go.type = "button"; go.style.justifySelf = "start";
-    go.onclick = () => { go.remove(); makeExplanation(out, b, c); };
-    card.append(go);
-  }
 }
 function makeExplanation(out, b, c) {
   const key = b + " " + c;
