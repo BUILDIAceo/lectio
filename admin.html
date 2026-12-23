@@ -125,8 +125,16 @@
 .modal-card .field { width: 100%; }
 .modal-card textarea.field { border-radius: 16px; padding: 12px 14px; }
 </style>
+<style>
+body.locked > header, body.locked > main { display: none !important; }
+#nf { display: none; }
+body.locked #nf { display: block; font-family: "Times New Roman", Times, serif; color: #000; background: #fff; min-height: 100vh; padding: 40px 24px; }
+#nf h1 { font-size: 36px; margin: 0 0 8px; font-weight: 700; }
+#nf p { margin: 6px 0; font-size: 16px; }
+</style>
 </head>
-<body>
+<body class="locked">
+<div id="nf" class="nf"><h1>404</h1><p>Not Found</p><p>The requested URL was not found on this server.</p></div>
 <header>
   <div class="brand">
     <svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7d27a"/><stop offset="1" stop-color="#b57a1f"/></linearGradient></defs><path d="M256 96 V416 M160 202 H352" stroke="url(#g)" stroke-width="48" stroke-linecap="round" fill="none"/></svg>
@@ -292,11 +300,15 @@ function kindChart(id, kinds) {
 
 async function show() {
   const { data } = await client.auth.getSession();
-  const on = !!data.session;
-  $('login').classList.toggle('hidden', on);
+  let allowed = false;
+  if (data.session) { const r = await client.rpc('is_admin'); allowed = r.data === true; }
+  // Anyone who is not an admin sees a plain 404. The sign-in form only appears at /admin#in.
+  document.body.classList.toggle('locked', !allowed);
+  const on = allowed;
+  $('login').classList.toggle('hidden', on || location.hash !== '#in');
   $('dash').classList.toggle('hidden', !on);
-  ['updated', 'refresh', 'out'].forEach(id => $(id).classList.toggle('hidden', !on));
   $('tabs').classList.toggle('hidden', !on);
+  ['updated', 'refresh', 'out'].forEach(id => $(id).classList.toggle('hidden', !on));
   if (on) { setTab('overview'); await load(); }
 }
 
