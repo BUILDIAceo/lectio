@@ -749,6 +749,10 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .profile-av img { border: 0 !important; }
 .profile-feed-title { color: var(--pborder, #7a4a00); }
 .profile-private { margin: 0; padding: 10px 14px; border-radius: 14px; font: 13px/1.5 var(--sans); background: rgba(217,164,65,.14); border: 1px solid rgba(217,164,65,.4); color: #7a4a00; }
+.notice-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(30,18,4,.45); display: grid; place-items: center; padding: 20px; }
+.notice-card { display: grid; gap: 12px; max-width: 440px; width: 100%; padding: 26px; border-radius: 26px; }
+.notice-card h2 { margin: 0; font: 600 26px/1.15 var(--serif); }
+.notice-reason { margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(217,164,65,.14); }
 </style>
 </head>
 <body>
@@ -951,6 +955,47 @@ async function checkAdmin() {
 async function afterSignIn() {
   if (!cloudUser) return;
   await Promise.all([loadAvatars([cloudUser.id]).catch(() => {}), checkAdmin()]);
+  await checkNotices();
+}
+
+// Warnings and bans from the moderators. Shown once, then acknowledged on the server.
+async function checkNotices() {
+  if (!cloudUser) return;
+  let list = [];
+  try {
+    const client = await cloudLoad();
+    const { data, error } = await client.rpc("my_notices");
+    if (error || !data) return;
+    list = data;
+  } catch (e) { return; }
+  showNotices(list);
+}
+function showNotices(list) {
+  if (!list.length || document.querySelector(".notice-overlay")) return;
+  const overlay = el("div", "notice-overlay");
+  const card = el("section", "glass card notice-card");
+  const show = (i) => {
+    if (i >= list.length) { overlay.remove(); return; }
+    const n = list[i];
+    const isBan = n.kind === "ban";
+    const when = isBan ? (n.until ? "until " + new Date(n.until).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "permanently") : "";
+    card.replaceChildren(
+      el("p", "eyebrow", isBan ? "Account restricted" : "A warning"),
+      el("h2", null, isBan ? "You cannot post " + when : "Please keep the community kind"),
+      el("p", "opt-note", isBan ? "A moderator has restricted posting on your account." : "A moderator has sent you a warning about your posts."),
+      n.reason ? el("p", "notice-reason", "Reason: " + n.reason) : el("span"),
+      el("p", "opt-note", "Repeated breaches can lead to a longer restriction."));
+    const ok = el("button", "btn", i + 1 < list.length ? "Next" : "I understand"); ok.type = "button"; ok.style.justifySelf = "start";
+    ok.onclick = async () => {
+      ok.disabled = true;
+      try { const client = await cloudLoad(); await client.rpc("ack_notice", { notice: n.notice_id }); } catch (e) { /* show the next one anyway */ }
+      show(i + 1);
+    };
+    card.append(ok);
+  };
+  overlay.append(card);
+  document.body.append(overlay);
+  show(0);
 }
 
 // Opened from a password reset email: the address carries a recovery token. Settings then asks for the new password.
