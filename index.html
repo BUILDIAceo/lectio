@@ -72,10 +72,7 @@ button, select, input { font: inherit; color: inherit; }
   overflow-x: auto; scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar { display: none; }
-#tabs { display: flex; width: 100%; justify-self: stretch; }
-#tabs { justify-content: center; gap: 4px; }
-#tabs .tab { flex: 0 0 auto; padding: 8px 12px; font-size: 14px; text-align: center; white-space: nowrap; }
-.tab { position: relative; z-index: 1; flex: none; background: transparent; border: none; box-shadow: none; padding: 6px 11px; color: var(--muted); border-radius: 999px; cursor: pointer; font-size: 13px; transition: color .4s cubic-bezier(.22, 1, .36, 1); }
+.tab { position: relative; z-index: 1; flex: none; background: transparent; border: none; box-shadow: none; padding: 7px 16px; color: var(--muted); border-radius: 999px; cursor: pointer; font-size: 13.5px; transition: color .4s cubic-bezier(.22, 1, .36, 1); }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--gold); font-weight: 600; }
 .pill { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; z-index: 0; border-radius: 999px; background: var(--glass-strong); box-shadow: inset 0 1px 0 var(--glass-edge), 0 4px 14px var(--shadow); transition: transform .5s cubic-bezier(.22, 1, .36, 1), width .5s cubic-bezier(.22, 1, .36, 1); pointer-events: none; }
@@ -233,7 +230,7 @@ body::before {
 @media (max-width: 899px) {
   .top { padding: 14px; }
   .brand h1 { font-size: 34px; }
-  .tab { padding: 6px 9px; font-size: 12.5px; }
+  .tab { padding: 7px 13px; font-size: 13px; }
   .reader { padding: 18px 14px 16px; }
   .reader-head { flex-direction: column; align-items: stretch; }
   .reader-head h2 { font-size: 42px; }
@@ -454,7 +451,7 @@ body.dark .quiz-feedback.bad { color: #f87171; }
 .key-item .swatch { width: 18px; height: 18px; border-radius: 50%; display: inline-block; border: 2px solid var(--glass-edge); }
 @media (max-width: 420px) {
   .brand h1 { font-size: 30px; }
-  .tab { padding: 5px 8px; font-size: 12px; }
+  .tab { padding: 6px 10px; font-size: 12.5px; }
   .reader { padding: 16px 12px 14px; }
   .reader-head h2 { font-size: 34px; }
   .text { font-size: 18px; line-height: 1.66; }
@@ -717,7 +714,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 
 <script src="bible.js"></script>
 <script>
-const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["study", "Study"], ["pray", "Pray"], ["marks", "Marks"], ["community", "Forum"], ["settings", "Settings"]];
+const TABS = [["bible", "Bible"], ["today", "Today"], ["search", "Search"], ["quiz", "Quiz"], ["study", "Study"], ["pray", "Pray"], ["marks", "Highlights"], ["community", "Community"], ["settings", "Settings"]];
 const SUBS = [["ot", "Old Testament"], ["nt", "New Testament"], ["gospels", "Gospels"], ["apostles", "Apostles"], ["wisdom", "Wisdom"]];
 const COLORS = ["yellow", "green", "blue", "pink"];
 const FRIENDLY = {
