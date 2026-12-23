@@ -91,6 +91,9 @@
 .act { border: 1px solid rgba(154,100,24,.35); background: rgba(255,253,246,.9); color: #5a3a08; border-radius: 999px; padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 13px; font-family: inherit; }
 .act.danger { background: #fbe3dc; border-color: #b4442b; color: #7a1d0a; }
 .act.ghost { background: transparent; }
+.utable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.utable th, .utable td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(154,100,24,.18); white-space: nowrap; }
+.utable th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
 </style>
 </head>
 <body>
@@ -125,7 +128,16 @@
     <button type="button" data-tab="overview" class="on">Overview</button>
     <button type="button" data-tab="reports">Reports <span class="badge" id="repCount"></span></button>
     <button type="button" data-tab="bans">Bans</button>
+    <button type="button" data-tab="users">Users</button>
   </nav>
+
+  <section id="usersTab" class="hidden">
+    <h2 class="title">Users</h2>
+    <p class="sub">Usernames only, with join date, last sign-in, posts and ban status. Emails are never shown here.</p>
+    <input class="field" id="userSearch" type="search" placeholder="Search usernames" aria-label="Search usernames" style="width:100%;margin-bottom:14px">
+    <p class="note err" id="userErr"></p>
+    <div class="card" style="overflow-x:auto"><table class="utable" id="users"></table></div>
+  </section>
 
   <section id="reportsTab" class="hidden">
     <h2 class="title">Reports</h2>
@@ -282,6 +294,8 @@ function setTab(name) {
   $('dash').classList.toggle('hidden', name !== 'overview');
   $('reportsTab').classList.toggle('hidden', name !== 'reports');
   $('bansTab').classList.toggle('hidden', name !== 'bans');
+  $('usersTab').classList.toggle('hidden', name !== 'users');
+  if (name === 'users') loadUsers();
   if (name === 'reports') loadReports();
   if (name === 'bans') loadBans();
 }
@@ -358,6 +372,29 @@ async function loadBans() {
     card.append(head, st, row);
     return card;
   }));
+}
+
+let userSearchTimer = null;
+$('userSearch').oninput = () => { clearTimeout(userSearchTimer); userSearchTimer = setTimeout(loadUsers, 250); };
+async function loadUsers() {
+  $('userErr').textContent = '';
+  const { data, error } = await client.rpc('admin_users', { search: $('userSearch').value.trim() || null });
+  if (error) { $('userErr').textContent = error.message; return; }
+  const table = $('users');
+  const head = '<thead><tr><th>Username</th><th>Joined</th><th>Last seen</th><th>Posts</th><th>Status</th></tr></thead>';
+  const now = Date.now();
+  const rows = data.map(u => {
+    const name = u.username || ('No name yet (' + String(u.user_id).slice(0, 4) + ')');
+    let status = 'Active';
+    if (u.has_ban) status = u.banned_until ? 'Banned until ' + fmt(u.banned_until) : 'Banned forever';
+    const td = v => { const c = document.createElement('td'); c.textContent = v; return c; };
+    const tr = document.createElement('tr');
+    tr.append(td(name), td(fmt(u.joined)), td(u.last_seen ? fmt(u.last_seen) : 'never'), td(String(u.posts)), td(status));
+    return tr;
+  });
+  table.innerHTML = head + '<tbody></tbody>';
+  table.querySelector('tbody').replaceChildren(...rows);
+  if (!data.length) table.querySelector('tbody').innerHTML = '<tr><td colspan="5">No users match.</td></tr>';
 }
 
 $('refresh').onclick = load;
