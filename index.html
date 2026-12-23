@@ -752,7 +752,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .notice-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(30,18,4,.45); display: grid; place-items: center; padding: 20px; }
 .notice-card { display: grid; gap: 12px; max-width: 440px; width: 100%; padding: 26px; border-radius: 26px; }
 .notice-card h2 { margin: 0; font: 600 26px/1.15 var(--serif); }
-.notice-message { margin: 0; font: 17px/1.6 var(--serif); white-space: pre-wrap; }
+.notice-message { margin: 0 0 10px; font: 17px/1.6 var(--serif); overflow-wrap: anywhere; }
 .notice-reason { margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(217,164,65,.14); }
 </style>
 </head>
@@ -985,7 +985,7 @@ function showNotices(list) {
       el("h2", null, isBan ? "You cannot post " + when : "Please keep the community kind"),
       el("p", "opt-note", isBan ? "A moderator has restricted posting on your account." : "A moderator has sent you a warning about your posts."),
       n.reason ? el("p", "notice-reason", "Reason: " + n.reason) : el("span"),
-      n.message ? el("p", "notice-message", n.message) : el("span"),
+      ...(n.message ? n.message.split(/\n\s*\n|\n/).map(t => t.trim()).filter(Boolean).map(t => el("p", "notice-message", t)) : [el("span")]),
       el("p", "opt-note", "Repeated breaches can lead to a longer restriction."));
     const ok = el("button", "btn", i + 1 < list.length ? "Next" : "I understand"); ok.type = "button"; ok.style.justifySelf = "start";
     ok.onclick = async () => {
