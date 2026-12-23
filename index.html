@@ -748,6 +748,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .profile-av { background: var(--pborder, #d9a441) !important; border: 0 !important; padding: 5px !important; }
 .profile-av img { border: 0 !important; }
 .profile-feed-title { color: var(--pborder, #7a4a00); }
+.profile-private { margin: 0; padding: 10px 14px; border-radius: 14px; font: 13px/1.5 var(--sans); background: rgba(217,164,65,.14); border: 1px solid rgba(217,164,65,.4); color: #7a4a00; }
 </style>
 </head>
 <body>
@@ -2833,6 +2834,10 @@ async function renderProfile(main, uid) {
     stats.append(stat(rows.length, rows.length === 1 ? "post" : "posts"));
     const joined = el("p", "profile-joined", hidden ? "" : (prof.bio ? "" : "Still getting to know the community."));
     body.append(stats, el("blockquote", "profile-bio", hidden ? "This person keeps their details private." : (prof.bio || "No description yet.")));
+    // On your own profile, say when privacy is on: you still see everything, but others do not.
+    if (uid === cloudUser.id && prof.show_details === false) {
+      body.append(el("p", "profile-private", "Privacy is on. Only you can see your description and faith. Other people see your name and posts."));
+    }
     if (joined.textContent) body.append(joined);
 
     const feed = el("div", "profile-feed");
