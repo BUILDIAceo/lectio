@@ -1216,12 +1216,16 @@ function traditionPopup(t, onProceed, onCancel) {
   const cancel = el("button", "btn ghost", "Cancel"); cancel.type = "button";
   proceed.onclick = () => { overlay.remove(); onProceed(); };
   cancel.onclick = () => { overlay.remove(); onCancel(); };
-  const actions = el("div", null); actions.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-top:6px";
+  card.style.cssText = "background:#fffdf6;color:#5b3600;max-width:520px;min-height:0;padding:28px;gap:14px";
+  [proceed, cancel].forEach(b => { b.style.cssText = "width:auto;height:auto;padding:10px 22px;border-radius:999px;white-space:nowrap;justify-self:start"; });
+  const actions = el("div", null); actions.style.cssText = "display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px;align-self:stretch";
   actions.append(cancel, proceed);
+  const note = el("p", "notice-message", "This Bible translation does not include the " + TRADITION_LABEL[t] + " books. You need to switch to a Bible translation that supports it to proceed.");
+  note.style.margin = "0";
   card.append(
     el("p", "eyebrow", "Bible translation"),
     el("h2", null, "Not supported for " + TRADITION_LABEL[t] + " books"),
-    el("p", "notice-reason", "This Bible translation does not include the " + TRADITION_LABEL[t] + " books. You need to switch to a Bible translation that supports it to proceed."),
+    note,
     actions);
   overlay.append(card);
   document.body.append(overlay);
