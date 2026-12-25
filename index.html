@@ -1210,17 +1210,19 @@ const traditionSupported = t => (TRADITIONS[t] || []).every(k => EXTRA_SHOWN.inc
 const TRADITION_LABEL = { protestant: "Protestant", catholic: "Catholic", orthodox: "Orthodox" };
 // Pop-up shown when a tradition is picked that the current translation does not support.
 function traditionPopup(t, onProceed, onCancel) {
-  const overlay = el("div", "safety-overlay");
-  const card = el("section", "glass card safety-card");
-  card.append(
-    el("h2", "title", "Not supported"),
-    el("p", "opt-note", "This Bible translation is not supported for " + TRADITION_LABEL[t] + " books. You will need to switch to a Bible translation that supports it to proceed."));
+  const overlay = el("div", "notice-overlay");
+  const card = el("section", "glass card notice-card");
   const proceed = el("button", "btn", "Proceed"); proceed.type = "button";
   const cancel = el("button", "btn ghost", "Cancel"); cancel.type = "button";
   proceed.onclick = () => { overlay.remove(); onProceed(); };
   cancel.onclick = () => { overlay.remove(); onCancel(); };
-  const row = el("div", "row"); row.append(cancel, proceed);
-  card.append(row);
+  const actions = el("div", null); actions.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-top:6px";
+  actions.append(cancel, proceed);
+  card.append(
+    el("p", "eyebrow", "Bible translation"),
+    el("h2", null, "Not supported for " + TRADITION_LABEL[t] + " books"),
+    el("p", "notice-reason", "This Bible translation does not include the " + TRADITION_LABEL[t] + " books. You need to switch to a Bible translation that supports it to proceed."),
+    actions);
   overlay.append(card);
   document.body.append(overlay);
 }
