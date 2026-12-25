@@ -1229,7 +1229,7 @@ const traditionSupported = t => {
   const need = TRADITIONS[t] || [];
   return need.length === 0 || need.filter(k => EXTRA_SHOWN.includes(k)).length * 2 >= need.length;
 };
-const TRADITION_LABEL = { protestant: "Protestant", catholic: "Catholic", orthodox: "Orthodox", ethiopian: "Ge'ez (Ethiopian)", anglican: "Anglican", lutheran: "Lutheran" };
+const TRADITION_LABEL = { protestant: "Protestant", catholic: "Catholic", orthodox: "Orthodox", ethiopian: "Ge'ez (Ethiopian)", anglican: "Anglican", lutheran: "Lutheran", tanakh: "Tanakh" };
 // Pop-up shown when a tradition is picked that the current translation does not support.
 function traditionPopup(t, onProceed, onCancel) {
   const overlay = el("div", "notice-overlay");
@@ -1282,7 +1282,8 @@ const TRAD_BOOKS = {
   orthodox: ["Tobit", "Judith", "1 Maccabees", "2 Maccabees", "Wisdom", "Sirach", "Baruch", "1 Esdras", "Prayer of Manasseh", "3 Maccabees", "Psalm 151"],
   ethiopian: ["Tobit", "Judith", "Wisdom", "Sirach", "Baruch", "1 Enoch", "Jubilees", "1 Meqabyan", "2 Meqabyan", "3 Meqabyan", "2 Ezra", "Letter of Jeremiah", "4 Baruch", "Susanna", "Bel and the Dragon", "Josippon", "Clement", "Didascalia"],
   anglican: ["Tobit", "Judith", "Wisdom", "Sirach", "Baruch", "1 Maccabees", "2 Maccabees", "1 Esdras", "Prayer of Manasseh", "Susanna", "Bel and the Dragon", "2 Ezra"],
-  lutheran: ["Tobit", "Judith", "Wisdom", "Sirach", "Baruch", "1 Maccabees", "2 Maccabees", "Susanna", "Bel and the Dragon"]
+  lutheran: ["Tobit", "Judith", "Wisdom", "Sirach", "Baruch", "1 Maccabees", "2 Maccabees", "Susanna", "Bel and the Dragon"],
+  tanakh: [] // Old Testament only: New Testament books are hidden
 };
 const TRADITIONS = TRAD_BOOKS;
 let tradition = store.get("lectio-tradition", "protestant");
@@ -1291,7 +1292,11 @@ function fillBible(data) {
   Object.keys(CHAPTERS).forEach(k => delete CHAPTERS[k]);
   Object.keys(TESTAMENT).forEach(k => delete TESTAMENT[k]);
   const allowed = TRADITIONS[tradition] || [];
-  const shown = data.filter(b => !b.extra || (allowed.includes(b.key) && b.chapters.length));
+  const tanakh = tradition === "tanakh";
+  const shown = data.filter((b, i) => {
+    if (tanakh && !(b.ot !== undefined ? b.ot : i < OT_COUNT)) return false;
+    return !b.extra || (allowed.includes(b.key) && b.chapters.length);
+  });
   EXTRA_SHOWN = shown.filter(b => b.extra).map(b => b.key);
   shown.forEach((b, i) => {
     ORDER.push(b.name);
@@ -3716,7 +3721,7 @@ function renderSettings(main) {
   const full = el("p", "opt-note", "Showing: " + trName() + ".");
   main.append(full, status);
   main.append(optGroup("Bible tradition",
-    [["protestant", "Protestant (66 books)"], ["catholic", "Catholic (73)"], ["orthodox", "Orthodox"], ["ethiopian", "Ge'ez (Ethiopian)"], ["anglican", "Anglican"], ["lutheran", "Lutheran"]],
+    [["protestant", "Protestant (66 books)"], ["catholic", "Catholic (73)"], ["orthodox", "Orthodox"], ["ethiopian", "Ge'ez (Ethiopian)"], ["anglican", "Anglican"], ["lutheran", "Lutheran"], ["tanakh", "Tanakh (Old Testament)"]],
     tradition,
     key => {
       const prev = tradition;
