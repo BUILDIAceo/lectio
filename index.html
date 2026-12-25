@@ -1265,7 +1265,10 @@ async function switchForTradition(t, done) {
     // Only Bibles in the same language as the one on screen (the built-in King James is "en", the catalogue uses "eng")
     const cur = (TRANSLATIONS[prevKey] && TRANSLATIONS[prevKey].lang) || "eng";
     const want = cur === "en" ? "eng" : cur;
-    for (const x of list.filter(x => x.language === want)) {
+    // Ge'ez books only exist in Ge'ez-language Bibles, so that tradition searches those languages
+    const geez = x => /ge.?ez|ethiop|amharic|tigrin/i.test([x.languageEnglishName, x.languageName, x.language].join(" "));
+    const pool = t === "ethiopian" ? list.filter(geez) : list.filter(x => x.language === want);
+    for (const x of pool) {
       registerApi(x.id, x);
       const err = await new Promise(res => useTranslation("api:" + x.id, e => res(e || null)));
       if (!err && traditionSupported(t)) { found = "api:" + x.id; break; }
