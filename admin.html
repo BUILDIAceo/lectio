@@ -495,8 +495,8 @@ async function loadReports() {
   });
   const shown = data.filter(r => reportFilter === 'All' || r.reason === reportFilter);
   if (!data.length) { box.innerHTML = '<p class="note">No open reports.</p>'; return; }
-  box.replaceChildren(bar, ...(shown.length ? shown : [Object.assign(document.createElement('p'), { className: 'note', textContent: 'No reports for this reason.' })]).map(r => {
-    if (r.nodeType) return r;
+  const note = Object.assign(document.createElement('p'), { className: 'note', textContent: 'No reports for this reason.' });
+  const cards = shown.map(r => {
     const card = document.createElement('div'); card.className = 'card report';
     const head = document.createElement('div'); head.className = 'rhead';
     head.innerHTML = '<span class="who"></span><span class="when"></span>';
@@ -522,7 +522,8 @@ async function loadReports() {
     row.append(dis);
     card.append(head, body, why, row);
     return card;
-  }));
+  });
+  box.replaceChildren(bar, ...(cards.length ? cards : [note]));
 }
 
 async function loadBans() {
