@@ -1197,22 +1197,36 @@ const trName = () => TRANSLATIONS[trKey].full;
 const OT_COUNT = 39;
 const ORDER = [], CHAPTERS = {}, TESTAMENT = {}, POS = [];
 // Bible tradition (Settings). Extra books sit after Malachi. Protestant shows only the 66 books.
-// Each extra book sits after the book it follows in the Catholic and Orthodox order.
+// Each extra book sits after the book it follows in its tradition's order (Catholic, Orthodox, Ge'ez).
 const EXTRA_BOOKS = [
   { name: "Tobit", alt: [], after: "Nehemiah" }, { name: "Judith", alt: [], after: "Tobit" },
   { name: "1 Maccabees", alt: [], after: "Esther" }, { name: "2 Maccabees", alt: [], after: "1 Maccabees" },
-  { name: "Wisdom", alt: ["Wisdom of Solomon"], after: "Song of Solomon" }, { name: "Sirach", alt: ["Ecclesiasticus"], after: "Wisdom" },
+  { name: "Wisdom", alt: ["Wisdom of Solomon", "Metsihafe Tibeb"], after: "Song of Solomon" }, { name: "Sirach", alt: ["Ecclesiasticus"], after: "Wisdom" },
   { name: "Baruch", alt: [], after: "Lamentations" },
   { name: "1 Esdras", alt: ["1 Esdras (Greek)"], after: "2 Chronicles", orthodoxOnly: true },
   { name: "Prayer of Manasseh", alt: [], after: "1 Esdras", orthodoxOnly: true },
   { name: "3 Maccabees", alt: [], after: "2 Maccabees", orthodoxOnly: true },
-  { name: "Psalm 151", alt: [], after: "Psalms", orthodoxOnly: true }
+  { name: "Psalm 151", alt: [], after: "Psalms", orthodoxOnly: true },
+  // Ge'ez (Ethiopian Orthodox) extras
+  { name: "1 Enoch", alt: ["Enoch", "1 Enoch (Henok)", "Henok"], after: "2 Chronicles", ethiopianOnly: true },
+  { name: "Jubilees", alt: ["Kufale"], after: "1 Enoch", ethiopianOnly: true },
+  { name: "1 Meqabyan", alt: ["1 Maccabees (Meqabyan)"], after: "Esther", ethiopianOnly: true },
+  { name: "2 Meqabyan", alt: [], after: "1 Meqabyan", ethiopianOnly: true },
+  { name: "3 Meqabyan", alt: [], after: "2 Meqabyan", ethiopianOnly: true },
+  { name: "2 Ezra", alt: ["Ezra Sutuel", "2 Esdras"], after: "Ezra", ethiopianOnly: true },
+  { name: "Letter of Jeremiah", alt: ["Epistle of Jeremiah"], after: "Baruch", ethiopianOnly: true },
+  { name: "4 Baruch", alt: [], after: "Letter of Jeremiah", ethiopianOnly: true },
+  { name: "Susanna", alt: [], after: "Daniel", ethiopianOnly: true },
+  { name: "Bel and the Dragon", alt: [], after: "Susanna", ethiopianOnly: true },
+  { name: "Josippon", alt: ["Book of Josephus"], after: "Malachi", ethiopianOnly: true },
+  { name: "Clement", alt: ["Qalementos", "Book of Clement"], after: "Revelation", ethiopianOnly: true },
+  { name: "Didascalia", alt: [], after: "Clement", ethiopianOnly: true }
 ];
 const EXTRA_NAMES = EXTRA_BOOKS.map(b => b.name);
 let EXTRA_SHOWN = []; // extra books in the translation on screen
 // True when the translation on screen has every extra book the tradition needs.
 const traditionSupported = t => (TRADITIONS[t] || []).every(k => EXTRA_SHOWN.includes(k));
-const TRADITION_LABEL = { protestant: "Protestant", catholic: "Catholic", orthodox: "Orthodox" };
+const TRADITION_LABEL = { protestant: "Protestant", catholic: "Catholic", orthodox: "Orthodox", ethiopian: "Ge'ez (Ethiopian)" };
 // Pop-up shown when a tradition is picked that the current translation does not support.
 function traditionPopup(t, onProceed, onCancel) {
   const overlay = el("div", "notice-overlay");
@@ -1258,7 +1272,12 @@ async function switchForTradition(t, done) {
   if (found) { useTranslation(found, () => done && done(true)); return; }
   useTranslation(prevKey, () => done && done(false));
 }
-const TRADITIONS = { protestant: EXTRA_NAMES.filter(() => false), catholic: EXTRA_BOOKS.filter(b => !b.orthodoxOnly).map(b => b.name), orthodox: EXTRA_NAMES };
+const TRADITIONS = {
+  protestant: [],
+  catholic: EXTRA_BOOKS.filter(b => !b.orthodoxOnly && !b.ethiopianOnly).map(b => b.name),
+  orthodox: EXTRA_BOOKS.filter(b => !b.ethiopianOnly).map(b => b.name),
+  ethiopian: EXTRA_BOOKS.filter(b => b.ethiopianOnly || ["Tobit", "Judith", "Wisdom", "Sirach", "Baruch"].includes(b.name)).map(b => b.name)
+};
 let tradition = store.get("lectio-tradition", "protestant");
 function fillBible(data) {
   ORDER.length = 0; POS.length = 0;
@@ -1314,7 +1333,7 @@ async function loadApiTranslation(id) {
   const books = main.map((b, i) => ({ ...b, ot: i < OT_COUNT }));
   extras.forEach(x => {
     const at = books.findIndex(b => b.name === EXTRA_BOOKS.find(e => e.name === x.key).after);
-    books.splice(at + 1, 0, { ...x, ot: true });
+    books.splice(at + 1, 0, { ...x, ot: books[at] ? books[at].ot : true });
   });
   // Some Bibles store their language in an old font that maps letters to ASCII punctuation, so they read as "! , ?".
   // If the sample text for a non-English Bible has no letters outside ASCII, it cannot be shown properly; say so.
@@ -3690,7 +3709,7 @@ function renderSettings(main) {
   const full = el("p", "opt-note", "Showing: " + trName() + ".");
   main.append(full, status);
   main.append(optGroup("Bible tradition",
-    [["protestant", "Protestant (66 books)"], ["catholic", "Catholic (73)"], ["orthodox", "Orthodox"]],
+    [["protestant", "Protestant (66 books)"], ["catholic", "Catholic (73)"], ["orthodox", "Orthodox"], ["ethiopian", "Ge'ez (Ethiopian)"]],
     tradition,
     key => {
       const prev = tradition;
