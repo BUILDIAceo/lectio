@@ -79,6 +79,10 @@
     .num { background: linear-gradient(100deg, #f3d28a, #e9b24a 55%, #f3d28a); -webkit-background-clip: text; background-clip: text; }
   }
 .tabs { display: flex; gap: 6px; margin: 0 0 20px; flex-wrap: wrap; }
+.tabs { position: sticky; top: 0; z-index: 20; background: var(--bg, #fffdf6); padding: 10px 0; margin: 0 -4px 18px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; white-space: nowrap; min-height: 40px; }
+.tabs button[aria-current="page"], .tabs button.on { font-weight: 700; }
 .tabs button { border: 1px solid rgba(154,100,24,.3); background: transparent; color: inherit; border-radius: 999px; padding: 8px 16px; cursor: pointer; font: inherit; }
 .tabs button.on { background: linear-gradient(180deg, #f7d27a, #d9a441); color: #3b2300; border-color: #d9a441; }
 .badge { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: #b4442b; color: #fff; font-size: 12px; text-align: center; }
@@ -334,7 +338,8 @@ const ACTIONS = [['warning', 'Warn'], ['1d', '1 day'], ['2d', '2 days'], ['3d', 
 const short = id => 'Reader ' + String(id || '').slice(0, 4);
 const fmt = t => t ? new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 function setTab(name) {
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
   $('dash').classList.toggle('hidden', name !== 'overview');
   $('reportsTab').classList.toggle('hidden', name !== 'reports');
   $('bansTab').classList.toggle('hidden', name !== 'bans');
@@ -471,14 +476,27 @@ async function openForm(r, action) {
   document.body.append(overlay);
 }
 
+let reportFilter = 'All';
 async function loadReports() {
   $('repErr').textContent = '';
   const { data, error } = await client.rpc('admin_reports');
   if (error) { $('repErr').textContent = error.message; return; }
   $('repCount').textContent = data.length ? String(data.length) : '';
   const box = $('reports');
+  // Filter bar: one pill per reason that is in use, plus All
+  const reasons = ['All', ...new Set(data.map(r => r.reason))];
+  const bar = document.createElement('div'); bar.className = 'pills filter-bar';
+  reasons.forEach(rs => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pill';
+    b.textContent = rs + (rs === 'All' ? ' (' + data.length + ')' : ' (' + data.filter(r => r.reason === rs).length + ')');
+    b.setAttribute('aria-pressed', String(rs === reportFilter));
+    b.onclick = () => { reportFilter = rs; loadReports(); };
+    bar.append(b);
+  });
+  const shown = data.filter(r => reportFilter === 'All' || r.reason === reportFilter);
   if (!data.length) { box.innerHTML = '<p class="note">No open reports.</p>'; return; }
-  box.replaceChildren(...data.map(r => {
+  box.replaceChildren(bar, ...(shown.length ? shown : [Object.assign(document.createElement('p'), { className: 'note', textContent: 'No reports for this reason.' })]).map(r => {
+    if (r.nodeType) return r;
     const card = document.createElement('div'); card.className = 'card report';
     const head = document.createElement('div'); head.className = 'rhead';
     head.innerHTML = '<span class="who"></span><span class="when"></span>';
@@ -583,6 +601,14 @@ async function loadUsers() {
     const viewBtn = document.createElement('button'); viewBtn.type = 'button'; viewBtn.className = 'act ghost'; viewBtn.textContent = 'View posts';
     viewBtn.onclick = () => openPosts(u.user_id, name);
     viewTd.append(viewBtn);
+    if (u.has_ban && u.active_ban_id) {
+      const lift = document.createElement('button'); lift.type = 'button'; lift.className = 'act'; lift.textContent = 'Lift ban';
+      lift.onclick = async () => {
+        const { error } = await client.rpc('admin_lift', { ban: u.active_ban_id });
+        if (error) $('userErr').textContent = error.message; else loadUsers();
+      };
+      viewTd.append(lift);
+    }
     tr.append(td(name), td(fmt(u.joined)), td(u.last_seen ? fmt(u.last_seen) : 'never'), td(String(u.posts)), td(status), viewTd);
     return tr;
   });
