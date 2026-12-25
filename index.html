@@ -2868,7 +2868,7 @@ const MFA = {
     host.replaceChildren();
     const h = document.createElement('h2'); h.textContent = 'Two-step code';
     const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Enter the 6-digit code from your authenticator app.';
-    const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 6; input.placeholder = '123456';
+    const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.placeholder = '123456';
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Verify';
     const err = document.createElement('p'); err.className = 'note err';
     btn.onclick = async () => {
@@ -2877,7 +2877,7 @@ const MFA = {
         const id = await MFA.factor(client);
         const { data: c, error: e1 } = await client.auth.mfa.challenge({ factorId: id });
         if (e1) throw e1;
-        const { error: e2 } = await client.auth.mfa.verify({ factorId: id, challengeId: c.id, code: input.value.trim() });
+        const { error: e2 } = await client.auth.mfa.verify({ factorId: id, challengeId: c.id, code: input.value.replace(/\D/g, '') });
         if (e2) throw new Error('That code did not work. Check the app and try the newest code.');
         onDone();
       } catch (e) { err.textContent = e.message || 'Something went wrong.'; btn.disabled = false; }
@@ -2901,7 +2901,7 @@ const MFA = {
     const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, etc.), then enter the 6-digit code it shows.';
     const img = document.createElement('img'); img.src = data.totp.qr_code; img.alt = 'Authenticator QR code'; img.style.cssText = 'width:180px;height:180px;background:#fff;padding:8px;border-radius:12px;display:block;margin:10px 0';
     const sec = document.createElement('p'); sec.className = 'note'; sec.style.wordBreak = 'break-all'; sec.textContent = 'Or enter this key: ' + data.totp.secret;
-    const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 6; input.placeholder = '123456';
+    const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.placeholder = '123456';
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Turn on';
     const err = document.createElement('p'); err.className = 'note err';
     btn.onclick = async () => {
@@ -2909,7 +2909,7 @@ const MFA = {
       try {
         const { data: c, error: e1 } = await client.auth.mfa.challenge({ factorId: data.id });
         if (e1) throw e1;
-        const { error: e2 } = await client.auth.mfa.verify({ factorId: data.id, challengeId: c.id, code: input.value.trim() });
+        const { error: e2 } = await client.auth.mfa.verify({ factorId: data.id, challengeId: c.id, code: input.value.replace(/\D/g, '') });
         if (e2) throw new Error('That code did not match. Check the app clock and try again.');
         onDone();
       } catch (e) { err.textContent = e.message || 'Something went wrong.'; btn.disabled = false; }
