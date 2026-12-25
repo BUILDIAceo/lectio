@@ -1078,9 +1078,27 @@ if (recoveryMode) {
 }
 
 // On launch: if this device was signed in before, quietly restore the session.
+// If two-step verification is on, a restored session must enter the app code first.
+function mfaOverlay(client, onDone) {
+  const wrap = el("div", "mfa-overlay");
+  wrap.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,14,8,.55);backdrop-filter:blur(4px)";
+  const card = el("div", "mfa-card glass card");
+  card.style.cssText = "max-width:360px;width:100%;padding:22px;display:grid;gap:10px";
+  const out = el("button", "btn ghost", "Sign out instead"); out.type = "button";
+  out.onclick = async () => { await client.auth.signOut(); wrap.remove(); location.reload(); };
+  wrap.append(card);
+  document.body.append(wrap);
+  MFA.codePanel(client, card, () => { wrap.remove(); onDone(); });
+  card.append(out);
+}
 if (Object.keys(localStorage).some(k => k.startsWith("sb-"))) {
-  cloudLoad().then(c => c.auth.getSession()).then(({ data }) => {
-    if (data && data.session) { cloudUser = data.session.user; return cloudPullAll().then(afterSignIn).then(() => render()); }
+  cloudLoad().then(async c => {
+    const { data } = await c.auth.getSession();
+    if (!(data && data.session)) return;
+    if (await MFA.state(c) === "need-code") {
+      await new Promise(resolve => mfaOverlay(c, resolve));
+    }
+    cloudUser = data.session.user; return cloudPullAll().then(afterSignIn).then(() => render());
   }).catch(() => {});
 }
 // Emergency unlock: open the app with ?unlock on the end to turn the reading lock off.
