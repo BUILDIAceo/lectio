@@ -253,6 +253,7 @@ const MFA = {
         onDone();
       } catch (e) { err.textContent = e.message || 'Something went wrong.'; btn.disabled = false; }
     };
+    input.onkeydown = e => { if (e.key === 'Enter') btn.click(); };
     host.append(h, p, input, btn, err);
   },
   // Enrolls a new authenticator app: shows the QR code and secret, then verifies the first code.
@@ -271,7 +272,7 @@ const MFA = {
     const h = document.createElement('h2'); h.textContent = 'Set up two-step verification';
     const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, etc.), then enter the 6-digit code it shows.';
     const img = document.createElement('img'); img.src = data.totp.qr_code; img.alt = 'Authenticator QR code'; img.style.cssText = 'width:180px;height:180px;background:#fff;padding:8px;border-radius:12px;display:block;margin:10px 0';
-    const sec = document.createElement('p'); sec.className = 'note'; sec.style.wordBreak = 'break-all'; sec.textContent = 'Or enter this key: ' + data.totp.secret;
+    const sec = document.createElement('p'); sec.className = 'note'; sec.style.cssText = 'word-break:break-all;user-select:all;font-family:monospace'; sec.textContent = 'Or enter this key: ' + data.totp.secret;
     const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.placeholder = '123456';
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Turn on';
     const err = document.createElement('p'); err.className = 'note err';
@@ -285,6 +286,7 @@ const MFA = {
         onDone();
       } catch (e) { err.textContent = e.message || 'Something went wrong.'; btn.disabled = false; }
     };
+    input.onkeydown = e => { if (e.key === 'Enter') btn.click(); };
     host.append(h, p, img, sec, input, btn, err);
   }
 };
