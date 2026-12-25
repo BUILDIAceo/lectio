@@ -742,6 +742,8 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* Fixes: no clipped quote mark, solid name colour (no clipped descenders), strong chosen border and ring */
 .profile-body .profile-name-row h2, .dark .profile-body .profile-name-row h2 { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: #7a4a00 !important; line-height: 1.2 !important; padding-bottom: 4px; }
 .dark .profile-body .profile-name-row h2 { color: #f7d27a !important; }
+/* Gradient-clipped name: leave room for descenders (@, y, g) so they are not cut off on desktop */
+.profile-body > h2 { line-height: 1.22 !important; padding-bottom: .16em !important; }
 .profile-bio { padding: 20px 24px; }
 .profile-bio::before { content: none !important; }
 .profile-card { border: 2px solid var(--pborder, #d9a441) !important; box-shadow: 0 30px 60px -28px rgba(70,38,0,.55), 0 0 0 5px color-mix(in srgb, var(--pborder, #d9a441) 28%, transparent) !important; }
