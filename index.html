@@ -1240,7 +1240,10 @@ async function switchForTradition(t, done) {
   let found = null;
   try {
     const list = await loadCatalogue();
-    for (const x of list) {
+    // Only Bibles in the same language as the one on screen (the built-in King James is "en", the catalogue uses "eng")
+    const cur = (TRANSLATIONS[prevKey] && TRANSLATIONS[prevKey].lang) || "eng";
+    const want = cur === "en" ? "eng" : cur;
+    for (const x of list.filter(x => x.language === want)) {
       registerApi(x.id, x);
       const err = await new Promise(res => useTranslation("api:" + x.id, e => res(e || null)));
       if (!err && traditionSupported(t)) { found = "api:" + x.id; break; }
