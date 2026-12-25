@@ -3327,6 +3327,19 @@ function renderCommunity(main) {
     top.append(name, el("span", "comm-time", timeAgo(r.created_at)));
     if (r.user_id === me) top.append(delBtn(r.id));
     else top.append(reportBtn(r.id));
+    if (isAdmin && r.user_id !== me) {
+      const adel = iconBtn("trash", "", "comm-del");
+      adel.setAttribute("aria-label", "Admin delete"); adel.title = "Admin delete";
+      adel.onclick = async () => {
+        if (!confirm("Admin: delete this message for everyone? It can't be undone.")) return;
+        adel.disabled = true;
+        const client = await cloudLoad();
+        const { error } = await client.rpc("admin_delete_post", { p_id: r.id });
+        if (error) { adel.disabled = false; alert("Could not delete: " + error.message); return; }
+        loadPosts();
+      };
+      top.append(adel);
+    }
     body.append(top, el("p", "comm-body", r.body));
     const av = avatarEl(r.user_id, size);
     av.classList.add("av-link");

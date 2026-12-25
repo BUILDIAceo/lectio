@@ -663,7 +663,15 @@ async function openPosts(uid, name) {
     meta.textContent = fmt(p.created_at) + (p.is_reply ? ' · reply' : ' · post') + ' · #' + p.post_id;
     const body = document.createElement('p'); body.className = 'rbody';
     body.textContent = p.body;
-    row.append(meta, body);
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'act'; del.textContent = 'Delete post';
+    del.onclick = async () => {
+      if (!confirm('Delete this message for everyone? It can\'t be undone.')) return;
+      del.disabled = true;
+      const { error } = await client.rpc('admin_delete_post', { p_id: Number(p.post_id) });
+      if (error) { del.disabled = false; alert(error.message); return; }
+      row.remove();
+    };
+    row.append(meta, body, del);
     return row;
   }));
 }
