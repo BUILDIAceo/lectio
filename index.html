@@ -2830,6 +2830,100 @@ function blockBtn(uid) {
   return b;
 }
 // Settings: guidelines, privacy, and the people you have blocked.
+// Two-step verification (authenticator app codes, Supabase TOTP)
+const MFA = {
+  async factor(client) {
+    const { data } = await client.auth.mfa.listFactors();
+    const t = ((data && data.totp) || []).find(x => x.status === 'verified');
+    return t ? t.id : null;
+  },
+  // 'ok' = signed in with a verified code this session; 'need-code' = has an app enrolled; 'need-setup' = none yet
+  async state(client) {
+    const { data: aal } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.currentLevel === 'aal2') return 'ok';
+    return (await MFA.factor(client)) ? 'need-code' : 'need-setup';
+  },
+  // Asks for a 6-digit code from the authenticator app and verifies it.
+  codePanel(client, host, onDone) {
+    host.replaceChildren();
+    const h = document.createElement('h2'); h.textContent = 'Two-step code';
+    const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Enter the 6-digit code from your authenticator app.';
+    const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 6; input.placeholder = '123456';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Verify';
+    const err = document.createElement('p'); err.className = 'note err';
+    btn.onclick = async () => {
+      err.textContent = ''; btn.disabled = true;
+      try {
+        const id = await MFA.factor(client);
+        const { data: c, error: e1 } = await client.auth.mfa.challenge({ factorId: id });
+        if (e1) throw e1;
+        const { error: e2 } = await client.auth.mfa.verify({ factorId: id, challengeId: c.id, code: input.value.trim() });
+        if (e2) throw new Error('That code did not work. Check the app and try the newest code.');
+        onDone();
+      } catch (e) { err.textContent = e.message || 'Something went wrong.'; btn.disabled = false; }
+    };
+    host.append(h, p, input, btn, err);
+  },
+  // Enrolls a new authenticator app: shows the QR code and secret, then verifies the first code.
+  async setupPanel(client, host, onDone) {
+    host.replaceChildren();
+    const msg = document.createElement('p'); msg.className = 'note'; msg.textContent = 'Setting up…';
+    host.append(msg);
+    const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Lectio ' + new Date().toISOString().slice(0, 10) });
+    if (error) { msg.textContent = error.message; return; }
+    host.replaceChildren();
+    const h = document.createElement('h2'); h.textContent = 'Set up two-step verification';
+    const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, etc.), then enter the 6-digit code it shows.';
+    const img = document.createElement('img'); img.src = data.totp.qr_code; img.alt = 'Authenticator QR code'; img.style.cssText = 'width:180px;height:180px;background:#fff;padding:8px;border-radius:12px;display:block;margin:10px 0';
+    const sec = document.createElement('p'); sec.className = 'note'; sec.style.wordBreak = 'break-all'; sec.textContent = 'Or enter this key: ' + data.totp.secret;
+    const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 6; input.placeholder = '123456';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Turn on';
+    const err = document.createElement('p'); err.className = 'note err';
+    btn.onclick = async () => {
+      err.textContent = ''; btn.disabled = true;
+      try {
+        const { data: c, error: e1 } = await client.auth.mfa.challenge({ factorId: data.id });
+        if (e1) throw e1;
+        const { error: e2 } = await client.auth.mfa.verify({ factorId: data.id, challengeId: c.id, code: input.value.trim() });
+        if (e2) throw new Error('That code did not match. Check the app clock and try again.');
+        onDone();
+      } catch (e) { err.textContent = e.message || 'Something went wrong.'; btn.disabled = false; }
+    };
+    host.append(h, p, img, sec, input, btn, err);
+  }
+};
+
+// Settings: turn two-step verification on or off for this account.
+function mfaSettings(msg) {
+  const box = el("div", "mfa-box");
+  box.append(el("p", "eyebrow", "Two-step verification"));
+  const note = el("p", "note", "Checking…");
+  const host = el("div", "mfa-host");
+  const btn = el("button", "btn ghost", ""); btn.type = "button";
+  box.append(note, btn, host);
+  const refresh = async () => {
+    const client = await cloudLoad();
+    const id = await MFA.factor(client);
+    note.textContent = id ? "On. Signing in asks for a code from your authenticator app." : "Off. Add an authenticator app to protect your account.";
+    btn.textContent = id ? "Turn off" : "Turn on";
+    btn.onclick = async () => {
+      host.replaceChildren();
+      if (id) {
+        btn.disabled = true;
+        const { error } = await client.auth.mfa.unenroll({ factorId: id });
+        btn.disabled = false;
+        if (error) { msg.textContent = error.message; return; }
+        msg.textContent = "Two-step verification turned off.";
+        refresh();
+      } else {
+        MFA.setupPanel(client, host, () => { msg.textContent = "Two-step verification is on."; refresh(); });
+      }
+    };
+  };
+  refresh();
+  return box;
+}
+
 function safetyFolder(msg) {
   const folder = el("details", "folder profile-folder-edit");
   const box = el("div", "profile-edit");
@@ -3337,6 +3431,10 @@ function renderSettings(main) {
       const client = await cloudLoad();
       const { data, error } = await client.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
       if (error) throw new Error(error.message);
+      // If two-step verification is on, ask for the app code before finishing sign-in.
+      if (await MFA.state(client) === "need-code") {
+        await new Promise(resolve => MFA.codePanel(client, mfaHost, resolve));
+      }
       cloudUser = data.user; cloudNote = "Signed in."; await cloudPullAll(); await afterSignIn(); render();
     }, signIn);
     const signUp = el("button", "btn ghost", "Create account"); signUp.type = "button";
@@ -3357,7 +3455,8 @@ function renderSettings(main) {
       msg.textContent = "If that email has an account, a reset link is on its way. Open it on this device.";
     }, forgot);
     row.append(forgot);
-    acctBox.append(email, pass, row, msg);
+    const mfaHost = el("div", "mfa-host");
+    acctBox.append(email, pass, row, msg, mfaHost);
   }
   if (recoveryMode && cloudUser) {
     acctBox.replaceChildren(el("p", "eyebrow", "Reset password"), el("h2", null, "Choose a new password"));
@@ -3427,7 +3526,7 @@ function renderSettings(main) {
       dsave.disabled = false;
     };
     dn.append(el("span", "comm-name uname-label", "Display name"), di, dsave);
-    acctBox.append(pic, uname, dn, profileEditor(msg), safetyFolder(msg), row);
+    acctBox.append(pic, uname, dn, profileEditor(msg), safetyFolder(msg), mfaSettings(msg), row);
     if (isAdmin) {
       const ar = el("div", "acct-row");
       const a = el("a", "btn ghost", "Open admin dashboard");

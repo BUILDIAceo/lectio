@@ -154,6 +154,7 @@ body.locked #nf { display: block; font-family: "Times New Roman", Times, serif; 
 </header>
 
 <main>
+  <section id="mfa" class="login hidden"></section>
   <section id="login" class="login">
     <h2 class="title">Sign in</h2>
     <p class="sub">Use an admin account. App numbers only: no emails, notes, highlights or chats are shown here.</p>
@@ -304,10 +305,85 @@ function kindChart(id, kinds) {
   }));
 }
 
+// Two-step verification (authenticator app codes, Supabase TOTP)
+const MFA = {
+  async factor(client) {
+    const { data } = await client.auth.mfa.listFactors();
+    const t = ((data && data.totp) || []).find(x => x.status === 'verified');
+    return t ? t.id : null;
+  },
+  // 'ok' = signed in with a verified code this session; 'need-code' = has an app enrolled; 'need-setup' = none yet
+  async state(client) {
+    const { data: aal } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.currentLevel === 'aal2') return 'ok';
+    return (await MFA.factor(client)) ? 'need-code' : 'need-setup';
+  },
+  // Asks for a 6-digit code from the authenticator app and verifies it.
+  codePanel(client, host, onDone) {
+    host.replaceChildren();
+    const h = document.createElement('h2'); h.textContent = 'Two-step code';
+    const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Enter the 6-digit code from your authenticator app.';
+    const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 6; input.placeholder = '123456';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Verify';
+    const err = document.createElement('p'); err.className = 'note err';
+    btn.onclick = async () => {
+      err.textContent = ''; btn.disabled = true;
+      try {
+        const id = await MFA.factor(client);
+        const { data: c, error: e1 } = await client.auth.mfa.challenge({ factorId: id });
+        if (e1) throw e1;
+        const { error: e2 } = await client.auth.mfa.verify({ factorId: id, challengeId: c.id, code: input.value.trim() });
+        if (e2) throw new Error('That code did not work. Check the app and try the newest code.');
+        onDone();
+      } catch (e) { err.textContent = e.message || 'Something went wrong.'; btn.disabled = false; }
+    };
+    host.append(h, p, input, btn, err);
+  },
+  // Enrolls a new authenticator app: shows the QR code and secret, then verifies the first code.
+  async setupPanel(client, host, onDone) {
+    host.replaceChildren();
+    const msg = document.createElement('p'); msg.className = 'note'; msg.textContent = 'Setting up…';
+    host.append(msg);
+    const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Lectio ' + new Date().toISOString().slice(0, 10) });
+    if (error) { msg.textContent = error.message; return; }
+    host.replaceChildren();
+    const h = document.createElement('h2'); h.textContent = 'Set up two-step verification';
+    const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, etc.), then enter the 6-digit code it shows.';
+    const img = document.createElement('img'); img.src = data.totp.qr_code; img.alt = 'Authenticator QR code'; img.style.cssText = 'width:180px;height:180px;background:#fff;padding:8px;border-radius:12px;display:block;margin:10px 0';
+    const sec = document.createElement('p'); sec.className = 'note'; sec.style.wordBreak = 'break-all'; sec.textContent = 'Or enter this key: ' + data.totp.secret;
+    const input = document.createElement('input'); input.className = 'field'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 6; input.placeholder = '123456';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; btn.textContent = 'Turn on';
+    const err = document.createElement('p'); err.className = 'note err';
+    btn.onclick = async () => {
+      err.textContent = ''; btn.disabled = true;
+      try {
+        const { data: c, error: e1 } = await client.auth.mfa.challenge({ factorId: data.id });
+        if (e1) throw e1;
+        const { error: e2 } = await client.auth.mfa.verify({ factorId: data.id, challengeId: c.id, code: input.value.trim() });
+        if (e2) throw new Error('That code did not match. Check the app clock and try again.');
+        onDone();
+      } catch (e) { err.textContent = e.message || 'Something went wrong.'; btn.disabled = false; }
+    };
+    host.append(h, p, img, sec, input, btn, err);
+  }
+};
+
 async function show() {
   const { data } = await client.auth.getSession();
   let allowed = false;
   if (data.session) { const r = await client.rpc('is_admin'); allowed = r.data === true; }
+  // Admins must also pass two-step verification. Until they do, only the code prompt shows.
+  const st = allowed ? await MFA.state(client) : null;
+  if (allowed && st !== 'ok') {
+    document.body.classList.remove('locked');
+    $('login').classList.add('hidden'); $('dash').classList.add('hidden'); $('tabs').classList.add('hidden');
+    ['updated', 'refresh', 'out'].forEach(id => $(id).classList.add('hidden'));
+    $('mfa').classList.remove('hidden');
+    const done = () => show();
+    st === 'need-code' ? MFA.codePanel(client, $('mfa'), done) : MFA.setupPanel(client, $('mfa'), done);
+    return;
+  }
+  $('mfa').classList.add('hidden');
   // Anyone who is not an admin sees a plain 404. The sign-in form only appears at /admin#in.
   document.body.classList.toggle('locked', !allowed);
   const on = allowed;
