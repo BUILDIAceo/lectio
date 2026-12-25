@@ -160,10 +160,10 @@ body.locked #nf { display: block; font-family: "Times New Roman", Times, serif; 
 
   <section id="ownerTab" class="hidden">
     <h2 class="title">Admins</h2>
-    <p class="sub">Add an admin by their email. The email is used once to find the account and is not shown back to you.</p>
+    <p class="sub">Add an admin by their @username. Usernames are unique, so each one matches one person.</p>
     <div class="card">
       <div class="row">
-        <input class="field" id="addEmail" type="email" placeholder="Email of the account to make admin" aria-label="Email" style="flex:1">
+        <input class="field" id="addEmail" type="text" placeholder="@username" aria-label="Username" autocapitalize="none" style="flex:1">
         <button id="addBtn" type="button">Add admin</button>
       </div>
       <p class="note" id="addMsg"></p>
@@ -191,7 +191,7 @@ async function loadAdmins() {
   if (!data.length) { body.innerHTML = '<tr><td colspan="3">No admins yet.</td></tr>'; return; }
   data.forEach(a => {
     const tr = document.createElement('tr');
-    const name = document.createElement('td'); name.textContent = a.username || short(a.user_id);
+    const name = document.createElement('td'); name.textContent = a.username ? '@' + a.username + (a.display_name ? ' · ' + a.display_name : '') : short(a.user_id);
     const role = document.createElement('td'); role.textContent = a.is_owner ? 'Owner' : 'Admin';
     const act = document.createElement('td');
     if (!a.is_owner) {
@@ -209,10 +209,10 @@ async function loadAdmins() {
 }
 
 $('addBtn').onclick = async () => {
-  const email = $('addEmail').value.trim();
-  if (!email) { $('addMsg').textContent = 'Type an email first.'; return; }
+  const handle = $('addEmail').value.trim();
+  if (!handle) { $('addMsg').textContent = 'Type a @username first.'; return; }
   $('addBtn').disabled = true;
-  const { data, error } = await client.rpc('owner_add_admin', { p_email: email });
+  const { data, error } = await client.rpc('owner_add_admin_by_handle', { p_handle: handle });
   $('addBtn').disabled = false;
   if (error) { $('addMsg').textContent = error.message; return; }
   $('addEmail').value = '';

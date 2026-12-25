@@ -920,6 +920,7 @@ async function setAvatarFile(file) {
 }
 var avatarCache = {};
 var nameCache = {};
+var handleCache = {};
 var hasUsernames = true; // turns false if the database has no username column yet
 var isAdmin = false;
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
@@ -937,12 +938,12 @@ async function loadAvatars(ids) {
   const want = [...new Set(ids)].filter(Boolean);
   if (!want.length) return;
   const client = await cloudLoad();
-  let res = await client.from("profiles").select(hasUsernames ? "user_id,avatar_url,username" : "user_id,avatar_url").in("user_id", want);
+  let res = await client.from("profiles").select(hasUsernames ? "user_id,avatar_url,username,display_name" : "user_id,avatar_url").in("user_id", want);
   if (res.error && hasUsernames && /username/.test(res.error.message || "")) {
     hasUsernames = false;
     res = await client.from("profiles").select("user_id,avatar_url").in("user_id", want);
   }
-  (res.data || []).forEach(r => { if (r.avatar_url) avatarCache[r.user_id] = r.avatar_url; if (r.username) nameCache[r.user_id] = r.username; });
+  (res.data || []).forEach(r => { if (r.avatar_url) avatarCache[r.user_id] = r.avatar_url; if (r.username) handleCache[r.user_id] = r.username; if (r.display_name || r.username) nameCache[r.user_id] = r.display_name || r.username; });
 }
 async function setUsername(name) {
   name = String(name || "").trim();
@@ -954,7 +955,19 @@ async function setUsername(name) {
     if (/username/.test(error.message || "")) { hasUsernames = false; throw new Error("Usernames aren't switched on in the database yet."); }
     throw new Error("Could not save username: " + error.message);
   }
-  nameCache[cloudUser.id] = name;
+  const prevHandle = handleCache[cloudUser.id];
+  handleCache[cloudUser.id] = name;
+  // Keep a display name the person already chose; only fall back to the handle when there is none.
+  if (!nameCache[cloudUser.id] || nameCache[cloudUser.id] === prevHandle) nameCache[cloudUser.id] = name;
+}
+// Display name: anything (1 to 40 characters). Shown on posts and profiles. The @username stays unique.
+async function setDisplayName(name) {
+  name = String(name || "").trim();
+  if (name.length > 40) throw new Error("Keep it to 40 characters.");
+  const client = await cloudLoad();
+  const { error } = await client.from("profiles").upsert({ user_id: cloudUser.id, display_name: name || null, updated_at: new Date().toISOString() });
+  if (error) throw new Error("Could not save display name: " + error.message);
+  nameCache[cloudUser.id] = name || handleCache[cloudUser.id] || nameCache[cloudUser.id];
 }
 // Admin accounts can open the dashboard at /admin; the check is the same one the dashboard uses.
 async function checkAdmin() {
@@ -2913,13 +2926,14 @@ async function renderProfile(main, uid) {
   try {
     const client = await cloudLoad();
     const [p, posts] = await Promise.all([
-      client.from("profiles").select("user_id,username,avatar_url,bio,faith,banner,show_details,border_colour").eq("user_id", uid).maybeSingle(),
+      client.from("profiles").select("user_id,username,display_name,avatar_url,bio,faith,banner,show_details,border_colour").eq("user_id", uid).maybeSingle(),
       client.from("posts").select("id,body,created_at").eq("user_id", uid).is("parent_id", null).order("created_at", { ascending: false }).limit(30)
     ]);
     if (p.error) throw p.error;
     const prof = p.data || { user_id: uid };
     if (prof.avatar_url) avatarCache[uid] = prof.avatar_url;
-    if (prof.username) nameCache[uid] = prof.username;
+    if (prof.username) handleCache[uid] = prof.username;
+    if (prof.display_name || prof.username) nameCache[uid] = prof.display_name || prof.username;
     const rows = posts.data || [];
 
     // Hero: banner with the picture sitting on its lower edge. The name goes below it, so it never overlaps.
@@ -3389,18 +3403,31 @@ function renderSettings(main) {
     const ui = el("input", "field");
     ui.maxLength = 20; ui.autocomplete = "username";
     ui.setAttribute("aria-label", "Username");
-    ui.value = nameCache[cloudUser.id] || "";
-    const usave = el("button", "btn", nameCache[cloudUser.id] ? "Change username" : "Save username");
+    ui.value = handleCache[cloudUser.id] || "";
+    const usave = el("button", "btn", handleCache[cloudUser.id] ? "Change username" : "Save username");
     usave.type = "button";
     usave.onclick = async () => {
       usave.disabled = true; msg.textContent = "Saving…";
-      try { await setUsername(ui.value); msg.textContent = "Username saved: @" + nameCache[cloudUser.id]; }
+      try { await setUsername(ui.value); msg.textContent = "Username saved: @" + handleCache[cloudUser.id]; }
       catch (e) { msg.textContent = e.message; }
       usave.disabled = false;
     };
     ui.addEventListener("keydown", e => { if (e.key === "Enter") usave.click(); });
-    uname.append(el("span", "comm-name uname-label", "Username"), ui, usave);
-    acctBox.append(pic, uname, profileEditor(msg), safetyFolder(msg), row);
+    uname.append(el("span", "comm-name uname-label", "Username (@, unique, shown only as your handle)"), ui, usave);
+    const dn = el("div", "acct-row uname-row");
+    const di = el("input", "field");
+    di.maxLength = 40; di.placeholder = "Display name (anything)";
+    di.setAttribute("aria-label", "Display name");
+    di.value = (nameCache[cloudUser.id] && nameCache[cloudUser.id] !== handleCache[cloudUser.id]) ? nameCache[cloudUser.id] : "";
+    const dsave = el("button", "btn", "Save display name"); dsave.type = "button";
+    dsave.onclick = async () => {
+      dsave.disabled = true; msg.textContent = "Saving…";
+      try { await setDisplayName(di.value); msg.textContent = "Display name saved."; }
+      catch (e) { msg.textContent = e.message; }
+      dsave.disabled = false;
+    };
+    dn.append(el("span", "comm-name uname-label", "Display name"), di, dsave);
+    acctBox.append(pic, uname, dn, profileEditor(msg), safetyFolder(msg), row);
     if (isAdmin) {
       const ar = el("div", "acct-row");
       const a = el("a", "btn ghost", "Open admin dashboard");
