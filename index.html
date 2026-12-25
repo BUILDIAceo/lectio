@@ -1197,11 +1197,16 @@ const trName = () => TRANSLATIONS[trKey].full;
 const OT_COUNT = 39;
 const ORDER = [], CHAPTERS = {}, TESTAMENT = {}, POS = [];
 // Bible tradition (Settings). Extra books sit after Malachi. Protestant shows only the 66 books.
+// Each extra book sits after the book it follows in the Catholic and Orthodox order.
 const EXTRA_BOOKS = [
-  { name: "Tobit", alt: [] }, { name: "Judith", alt: [] }, { name: "Wisdom", alt: ["Wisdom of Solomon"] },
-  { name: "Sirach", alt: ["Ecclesiasticus"] }, { name: "Baruch", alt: [] }, { name: "1 Maccabees", alt: [] }, { name: "2 Maccabees", alt: [] },
-  { name: "1 Esdras", alt: ["1 Esdras (Greek)"], orthodoxOnly: true }, { name: "3 Maccabees", alt: [], orthodoxOnly: true },
-  { name: "Prayer of Manasseh", alt: [], orthodoxOnly: true }, { name: "Psalm 151", alt: [], orthodoxOnly: true }
+  { name: "Tobit", alt: [], after: "Nehemiah" }, { name: "Judith", alt: [], after: "Tobit" },
+  { name: "1 Maccabees", alt: [], after: "Esther" }, { name: "2 Maccabees", alt: [], after: "1 Maccabees" },
+  { name: "Wisdom", alt: ["Wisdom of Solomon"], after: "Song of Solomon" }, { name: "Sirach", alt: ["Ecclesiasticus"], after: "Wisdom" },
+  { name: "Baruch", alt: [], after: "Lamentations" },
+  { name: "1 Esdras", alt: ["1 Esdras (Greek)"], after: "2 Chronicles", orthodoxOnly: true },
+  { name: "Prayer of Manasseh", alt: [], after: "1 Esdras", orthodoxOnly: true },
+  { name: "3 Maccabees", alt: [], after: "2 Maccabees", orthodoxOnly: true },
+  { name: "Psalm 151", alt: [], after: "Psalms", orthodoxOnly: true }
 ];
 const EXTRA_NAMES = EXTRA_BOOKS.map(b => b.name);
 let EXTRA_SHOWN = []; // extra books in the translation on screen
@@ -1265,7 +1270,7 @@ function fillBible(data) {
   shown.forEach((b, i) => {
     ORDER.push(b.name);
     CHAPTERS[b.name] = b.chapters;
-    TESTAMENT[b.name] = (i < OT_COUNT || b.extra) ? "ot" : "nt";
+    TESTAMENT[b.name] = (b.ot !== undefined ? b.ot : i < OT_COUNT) ? "ot" : "nt";
   });
   ORDER.forEach(b => { for (let c = 1; c <= CHAPTERS[b].length; c++) POS.push({ book: b, ch: c }); });
 }
@@ -1305,7 +1310,12 @@ async function loadApiTranslation(id) {
     // Keep the name the Bible site uses; key says which tradition the book belongs to
     return { name: api ? api.name : x.name, key: x.name, extra: true, chapters: chaptersOf(api) };
   });
-  const books = [...main.slice(0, OT_COUNT), ...extras, ...main.slice(OT_COUNT)];
+  // Put each extra book right after its anchor book (in the order listed above)
+  const books = main.map((b, i) => ({ ...b, ot: i < OT_COUNT }));
+  extras.forEach(x => {
+    const at = books.findIndex(b => b.name === EXTRA_BOOKS.find(e => e.name === x.key).after);
+    books.splice(at + 1, 0, { ...x, ot: true });
+  });
   // Some Bibles store their language in an old font that maps letters to ASCII punctuation, so they read as "! , ?".
   // If the sample text for a non-English Bible has no letters outside ASCII, it cannot be shown properly; say so.
   const sample = books.slice(0, 40).flatMap(b => b.chapters.slice(0, 1)).flat().slice(0, 60).join(" ");
