@@ -1196,14 +1196,26 @@ const trName = () => TRANSLATIONS[trKey].full;
 
 const OT_COUNT = 39;
 const ORDER = [], CHAPTERS = {}, TESTAMENT = {}, POS = [];
+// Bible tradition (Settings). Extra books sit after Malachi. Protestant shows only the 66 books.
+const EXTRA_BOOKS = [
+  { name: "Tobit", alt: [] }, { name: "Judith", alt: [] }, { name: "Wisdom", alt: ["Wisdom of Solomon"] },
+  { name: "Sirach", alt: ["Ecclesiasticus"] }, { name: "Baruch", alt: [] }, { name: "1 Maccabees", alt: [] }, { name: "2 Maccabees", alt: [] },
+  { name: "1 Esdras", alt: ["1 Esdras (Greek)"], orthodoxOnly: true }, { name: "3 Maccabees", alt: [], orthodoxOnly: true },
+  { name: "Prayer of Manasseh", alt: [], orthodoxOnly: true }, { name: "Psalm 151", alt: [], orthodoxOnly: true }
+];
+const EXTRA_NAMES = EXTRA_BOOKS.map(b => b.name);
+const TRADITIONS = { protestant: EXTRA_NAMES.filter(() => false), catholic: EXTRA_BOOKS.filter(b => !b.orthodoxOnly).map(b => b.name), orthodox: EXTRA_NAMES };
+let tradition = store.get("lectio-tradition", "protestant");
 function fillBible(data) {
   ORDER.length = 0; POS.length = 0;
   Object.keys(CHAPTERS).forEach(k => delete CHAPTERS[k]);
   Object.keys(TESTAMENT).forEach(k => delete TESTAMENT[k]);
-  data.forEach((b, i) => {
+  const allowed = TRADITIONS[tradition] || [];
+  const shown = data.filter(b => !EXTRA_NAMES.includes(b.name) || (allowed.includes(b.name) && b.chapters.length));
+  shown.forEach((b, i) => {
     ORDER.push(b.name);
     CHAPTERS[b.name] = b.chapters;
-    TESTAMENT[b.name] = i < OT_COUNT ? "ot" : "nt";
+    TESTAMENT[b.name] = (i < OT_COUNT || EXTRA_NAMES.includes(b.name)) ? "ot" : "nt";
   });
   ORDER.forEach(b => { for (let c = 1; c <= CHAPTERS[b].length; c++) POS.push({ book: b, ch: c }); });
 }
@@ -1232,10 +1244,15 @@ async function loadApiTranslation(id) {
   // Book names are taken from the app's own list, so the same books always match (some APIs use "Yochanan" for John).
   const names = window.__KJV__.map(b => b.name);
   const byOrder = new Map(j.books.filter(b => b.order <= 66).map(b => [b.order, b]));
-  const books = names.map((name, i) => {
-    const b = byOrder.get(i + 1);
-    return { name, chapters: b ? b.chapters.map(c => (c.chapter.content || []).filter(x => x.type === "verse").map(x => x.text)) : [] };
+  const chaptersOf = b => b ? b.chapters.map(c => (c.chapter.content || []).filter(x => x.type === "verse").map(x => x.text)) : [];
+  const main = names.map((name, i) => ({ name, chapters: chaptersOf(byOrder.get(i + 1)) }));
+  // Extra books are matched by name; fillBible shows only the ones the chosen tradition includes.
+  const extras = EXTRA_BOOKS.map(x => {
+    const want = [x.name, ...x.alt].map(n => n.toLowerCase());
+    const api = j.books.find(b => want.includes(String(b.name).toLowerCase()));
+    return { name: x.name, chapters: chaptersOf(api) };
   });
+  const books = [...main.slice(0, OT_COUNT), ...extras, ...main.slice(OT_COUNT)];
   // Some Bibles store their language in an old font that maps letters to ASCII punctuation, so they read as "! , ?".
   // If the sample text for a non-English Bible has no letters outside ASCII, it cannot be shown properly; say so.
   const sample = books.slice(0, 40).flatMap(b => b.chapters.slice(0, 1)).flat().slice(0, 60).join(" ");
@@ -1700,7 +1717,7 @@ function renderSide(show) {
 /* ---------- Original words (Strong's numbers) and commentary, from the Free Use Bible API ---------- */
 // The word data is for the KJV text, so it shows when the KJV is the chosen Bible.
 const BOOK_CODES = ["GEN","EXO","LEV","NUM","DEU","JOS","JDG","RUT","1SA","2SA","1KI","2KI","1CH","2CH","EZR","NEH","EST","JOB","PSA","PRO","ECC","SNG","ISA","JER","LAM","EZK","DAN","HOS","JOL","AMO","OBA","JON","MIC","NAM","HAB","ZEP","HAG","ZEC","MAL","MAT","MRK","LUK","JHN","ACT","ROM","1CO","2CO","GAL","EPH","PHP","COL","1TH","2TH","1TI","2TI","TIT","PHM","HEB","JAS","1PE","2PE","1JN","2JN","3JN","JUD","REV"];
-const bookCode = b => BOOK_CODES[ORDER.indexOf(b)] || "";
+const bookCode = b => { const i = window.__KJV__.findIndex(x => x.name === b); return i >= 0 ? BOOK_CODES[i] || "" : ""; };
 const wordsCache = {}; // "John 3" -> word data, or null while loading
 function ensureWords(b, c) {
   const key = b + " " + c;
@@ -3596,6 +3613,15 @@ function renderSettings(main) {
   });
   const full = el("p", "opt-note", "Showing: " + trName() + ".");
   main.append(full, status);
+  main.append(optGroup("Bible tradition",
+    [["protestant", "Protestant (66 books)"], ["catholic", "Catholic (73)"], ["orthodox", "Orthodox"]],
+    tradition,
+    key => {
+      tradition = key; store.set("lectio-tradition", key);
+      if (TRANSLATIONS[trKey] && window[TRANSLATIONS[trKey].global]) fillBible(window[TRANSLATIONS[trKey].global]);
+      if (!ORDER.includes(view.book)) { view.book = ORDER[0]; view.chapter = 1; saveView(); }
+      render();
+    }));
   main.append(optGroup("Appearance",
     [["system", "Match system"], ["light", "Light"], ["dark", "Dark"]],
     themeChoice,
