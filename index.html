@@ -1224,6 +1224,26 @@ function traditionPopup(t, onProceed, onCancel) {
   overlay.append(card);
   document.body.append(overlay);
 }
+// Finds a translation from the catalogue that has the books the tradition needs, and switches to it.
+// Falls back to the translation that was on screen if none is found.
+async function switchForTradition(t, done) {
+  const prevKey = trKey;
+  const toast = el("div", "opt-note", "Finding a translation with " + TRADITION_LABEL[t] + " books…");
+  toast.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9998;background:#fffdf6;padding:10px 16px;border-radius:12px;box-shadow:0 10px 30px -12px rgba(70,38,0,.5)";
+  document.body.append(toast);
+  let found = null;
+  try {
+    const list = await loadCatalogue();
+    for (const x of list) {
+      registerApi(x.id, x);
+      const err = await new Promise(res => useTranslation("api:" + x.id, e => res(e || null)));
+      if (!err && traditionSupported(t)) { found = "api:" + x.id; break; }
+    }
+  } catch (e) { /* offline or catalogue failed: fall back below */ }
+  toast.remove();
+  if (found) { useTranslation(found, () => done && done(true)); return; }
+  useTranslation(prevKey, () => done && done(false));
+}
 const TRADITIONS = { protestant: EXTRA_NAMES.filter(() => false), catholic: EXTRA_BOOKS.filter(b => !b.orthodoxOnly).map(b => b.name), orthodox: EXTRA_NAMES };
 let tradition = store.get("lectio-tradition", "protestant");
 function fillBible(data) {
@@ -3663,7 +3683,10 @@ function renderSettings(main) {
       };
       apply(key);
       if (key !== "protestant" && !traditionSupported(key)) {
-        traditionPopup(key, () => render(), () => apply(prev));
+        traditionPopup(key, () => switchForTradition(key, ok => {
+          if (!ok) { tradition = prev; store.set("lectio-tradition", prev); fillBible(window[TRANSLATIONS[trKey].global] || window.__KJV__); }
+          render();
+        }), () => apply(prev));
       }
     }));
   main.append(optGroup("Appearance",
