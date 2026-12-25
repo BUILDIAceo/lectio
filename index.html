@@ -1204,6 +1204,26 @@ const EXTRA_BOOKS = [
   { name: "Prayer of Manasseh", alt: [], orthodoxOnly: true }, { name: "Psalm 151", alt: [], orthodoxOnly: true }
 ];
 const EXTRA_NAMES = EXTRA_BOOKS.map(b => b.name);
+let EXTRA_SHOWN = []; // extra books in the translation on screen
+// True when the translation on screen has every extra book the tradition needs.
+const traditionSupported = t => (TRADITIONS[t] || []).every(k => EXTRA_SHOWN.includes(k));
+const TRADITION_LABEL = { protestant: "Protestant", catholic: "Catholic", orthodox: "Orthodox" };
+// Pop-up shown when a tradition is picked that the current translation does not support.
+function traditionPopup(t, onProceed, onCancel) {
+  const overlay = el("div", "safety-overlay");
+  const card = el("section", "glass card safety-card");
+  card.append(
+    el("h2", "title", "Not supported"),
+    el("p", "opt-note", "This Bible translation is not supported for " + TRADITION_LABEL[t] + " books. You will need to switch to a Bible translation that supports it to proceed."));
+  const proceed = el("button", "btn", "Proceed"); proceed.type = "button";
+  const cancel = el("button", "btn ghost", "Cancel"); cancel.type = "button";
+  proceed.onclick = () => { overlay.remove(); onProceed(); };
+  cancel.onclick = () => { overlay.remove(); onCancel(); };
+  const row = el("div", "row"); row.append(cancel, proceed);
+  card.append(row);
+  overlay.append(card);
+  document.body.append(overlay);
+}
 const TRADITIONS = { protestant: EXTRA_NAMES.filter(() => false), catholic: EXTRA_BOOKS.filter(b => !b.orthodoxOnly).map(b => b.name), orthodox: EXTRA_NAMES };
 let tradition = store.get("lectio-tradition", "protestant");
 function fillBible(data) {
@@ -1212,6 +1232,7 @@ function fillBible(data) {
   Object.keys(TESTAMENT).forEach(k => delete TESTAMENT[k]);
   const allowed = TRADITIONS[tradition] || [];
   const shown = data.filter(b => !b.extra || (allowed.includes(b.key) && b.chapters.length));
+  EXTRA_SHOWN = shown.filter(b => b.extra).map(b => b.key);
   shown.forEach((b, i) => {
     ORDER.push(b.name);
     CHAPTERS[b.name] = b.chapters;
@@ -3633,10 +3654,17 @@ function renderSettings(main) {
     [["protestant", "Protestant (66 books)"], ["catholic", "Catholic (73)"], ["orthodox", "Orthodox"]],
     tradition,
     key => {
-      tradition = key; store.set("lectio-tradition", key);
-      if (TRANSLATIONS[trKey] && window[TRANSLATIONS[trKey].global]) fillBible(window[TRANSLATIONS[trKey].global]);
-      if (!ORDER.includes(view.book)) { view.book = ORDER[0]; view.chapter = 1; saveView(); }
-      render();
+      const prev = tradition;
+      const apply = t => {
+        tradition = t; store.set("lectio-tradition", t);
+        if (TRANSLATIONS[trKey] && window[TRANSLATIONS[trKey].global]) fillBible(window[TRANSLATIONS[trKey].global]);
+        if (!ORDER.includes(view.book)) { view.book = ORDER[0]; view.chapter = 1; saveView(); }
+        render();
+      };
+      apply(key);
+      if (key !== "protestant" && !traditionSupported(key)) {
+        traditionPopup(key, () => render(), () => apply(prev));
+      }
     }));
   main.append(optGroup("Appearance",
     [["system", "Match system"], ["light", "Light"], ["dark", "Dark"]],
