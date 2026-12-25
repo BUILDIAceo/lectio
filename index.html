@@ -1211,11 +1211,11 @@ function fillBible(data) {
   Object.keys(CHAPTERS).forEach(k => delete CHAPTERS[k]);
   Object.keys(TESTAMENT).forEach(k => delete TESTAMENT[k]);
   const allowed = TRADITIONS[tradition] || [];
-  const shown = data.filter(b => !EXTRA_NAMES.includes(b.name) || (allowed.includes(b.name) && b.chapters.length));
+  const shown = data.filter(b => !b.extra || (allowed.includes(b.key) && b.chapters.length));
   shown.forEach((b, i) => {
     ORDER.push(b.name);
     CHAPTERS[b.name] = b.chapters;
-    TESTAMENT[b.name] = (i < OT_COUNT || EXTRA_NAMES.includes(b.name)) ? "ot" : "nt";
+    TESTAMENT[b.name] = (i < OT_COUNT || b.extra) ? "ot" : "nt";
   });
   ORDER.forEach(b => { for (let c = 1; c <= CHAPTERS[b].length; c++) POS.push({ book: b, ch: c }); });
 }
@@ -1249,8 +1249,11 @@ async function loadApiTranslation(id) {
   // Extra books are matched by name; fillBible shows only the ones the chosen tradition includes.
   const extras = EXTRA_BOOKS.map(x => {
     const want = [x.name, ...x.alt].map(n => n.toLowerCase());
-    const api = j.books.find(b => want.includes(String(b.name).toLowerCase()));
-    return { name: x.name, chapters: chaptersOf(api) };
+    const named = b => String(b.name || "").toLowerCase();
+    const api = j.books.find(b => want.includes(named(b)))
+      || j.books.find(b => want.some(w => named(b).includes(w)));
+    // Keep the name the Bible site uses; key says which tradition the book belongs to
+    return { name: api ? api.name : x.name, key: x.name, extra: true, chapters: chaptersOf(api) };
   });
   const books = [...main.slice(0, OT_COUNT), ...extras, ...main.slice(OT_COUNT)];
   // Some Bibles store their language in an old font that maps letters to ASCII punctuation, so they read as "! , ?".
