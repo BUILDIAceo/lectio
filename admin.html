@@ -93,6 +93,8 @@
 .act.ghost { background: transparent; }
 .utable { width: 100%; border-collapse: collapse; font-size: 14px; }
 .utable th, .utable td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(154,100,24,.18); white-space: nowrap; }
+.post-list { display: grid; gap: 10px; margin-top: 10px; }
+.post-row { padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(154,100,24,.2); background: rgba(255,253,246,.6); }
 .utable th { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
 .modal { position: fixed; inset: 0; z-index: 50; background: rgba(30,18,4,.45); display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .modal-card { margin: auto 0; }
@@ -537,12 +539,39 @@ async function loadBans() {
 
 let userSearchTimer = null;
 $('userSearch').oninput = () => { clearTimeout(userSearchTimer); userSearchTimer = setTimeout(loadUsers, 250); };
+// A user's recent posts (newest first), for admins only.
+async function openPosts(uid, name) {
+  const overlay = document.createElement('div'); overlay.className = 'modal';
+  const card = document.createElement('div'); card.className = 'card modal-card';
+  const h = document.createElement('h2'); h.className = 'title'; h.textContent = 'Posts by ' + name;
+  const close = document.createElement('button'); close.type = 'button'; close.className = 'act ghost'; close.textContent = 'Close';
+  close.onclick = () => overlay.remove();
+  const list = document.createElement('div'); list.className = 'post-list';
+  list.textContent = 'Loading…';
+  card.append(h, close, list);
+  overlay.append(card);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  document.body.append(overlay);
+  const { data, error } = await client.rpc('admin_user_posts', { target: uid });
+  if (error) { list.textContent = error.message; return; }
+  if (!data.length) { list.textContent = 'No posts yet.'; return; }
+  list.replaceChildren(...data.map(p => {
+    const row = document.createElement('div'); row.className = 'post-row';
+    const meta = document.createElement('div'); meta.className = 'rhead';
+    meta.textContent = fmt(p.created_at) + (p.is_reply ? ' · reply' : ' · post') + ' · #' + p.post_id;
+    const body = document.createElement('p'); body.className = 'rbody';
+    body.textContent = p.body;
+    row.append(meta, body);
+    return row;
+  }));
+}
+
 async function loadUsers() {
   $('userErr').textContent = '';
   const { data, error } = await client.rpc('admin_users', { search: $('userSearch').value.trim() || null });
   if (error) { $('userErr').textContent = error.message; return; }
   const table = $('users');
-  const head = '<thead><tr><th>Username</th><th>Joined</th><th>Last seen</th><th>Posts</th><th>Status</th></tr></thead>';
+  const head = '<thead><tr><th>Username</th><th>Joined</th><th>Last seen</th><th>Posts</th><th>Status</th><th></th></tr></thead>';
   const now = Date.now();
   const rows = data.map(u => {
     const name = u.username || ('No name yet (' + String(u.user_id).slice(0, 4) + ')');
@@ -550,7 +579,11 @@ async function loadUsers() {
     if (u.has_ban) status = u.banned_until ? 'Banned until ' + fmt(u.banned_until) : 'Banned forever';
     const td = v => { const c = document.createElement('td'); c.textContent = v; return c; };
     const tr = document.createElement('tr');
-    tr.append(td(name), td(fmt(u.joined)), td(u.last_seen ? fmt(u.last_seen) : 'never'), td(String(u.posts)), td(status));
+    const viewTd = document.createElement('td');
+    const viewBtn = document.createElement('button'); viewBtn.type = 'button'; viewBtn.className = 'act ghost'; viewBtn.textContent = 'View posts';
+    viewBtn.onclick = () => openPosts(u.user_id, name);
+    viewTd.append(viewBtn);
+    tr.append(td(name), td(fmt(u.joined)), td(u.last_seen ? fmt(u.last_seen) : 'never'), td(String(u.posts)), td(status), viewTd);
     return tr;
   });
   table.innerHTML = head + '<tbody></tbody>';
