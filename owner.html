@@ -295,14 +295,14 @@ async function show() {
   const { data } = await client.auth.getSession();
   let allowed = false;
   if (data.session) { const r = await client.rpc('is_owner'); allowed = r.data === true; }
-  // Owners must also pass two-step verification. Until they do, only the code prompt shows.
+  // Two-step verification is optional here. If an authenticator is set up, its code is asked for.
   const st = allowed ? await MFA.state(client) : null;
-  if (allowed && st !== 'ok') {
+  if (allowed && st === 'need-code') {
     document.body.classList.remove('locked');
     $('login').classList.add('hidden'); $('ownerTab').classList.add('hidden'); $('out').classList.add('hidden');
     $('mfa').classList.remove('hidden');
     const done = () => show();
-    st === 'need-code' ? MFA.codePanel(client, $('mfa'), done) : MFA.setupPanel(client, $('mfa'), done);
+    MFA.codePanel(client, $('mfa'), done);
     return;
   }
   $('mfa').classList.add('hidden');
