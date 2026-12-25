@@ -1,8 +1,10 @@
 // Scripture offline support. The app shell and Bible text are cached on first use, so the reader
 // works without a connection. Overviews and the API always go to the network.
-const CACHE = "scripture-v1";
+const CACHE = "scripture-v2";
 const SHELL = ["/", "/index.html", "/bible.js", "/manifest.webmanifest", "/icon.svg", "/icon-dark.svg",
-  "/icon-192.png", "/icon-512-square.png", "/apple-touch-icon.png"];
+  "/icon-192.png", "/icon-512-square.png", "/apple-touch-icon.png",
+  // Bundled Bibles: saved on install so they open offline without loading online first
+  "/bible-akjv.js", "/bible-asv.js", "/bible-bbe.js", "/bible-bsb.js", "/bible-darby.js", "/bible-erv.js", "/bible-frebdm1744.js", "/bible-geneva1599.js", "/bible-gerelb1905.js", "/bible-gertafel.js", "/bible-kjvpce.js", "/bible-litv.js", "/bible-mkjv.js", "/bible-nheb.js", "/bible-rotherham.js", "/bible-sparv.js", "/bible-web.js", "/bible-webster.js", "/bible-ylt.js"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
