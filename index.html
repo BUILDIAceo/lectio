@@ -1874,6 +1874,12 @@ function stopSpeech() {
   document.querySelectorAll(".verse.speaking").forEach(v => v.classList.remove("speaking"));
   if (was) render();
 }
+// Text sent to the voice: punctuation is removed so no engine reads marks like "comma" aloud.
+// The screen keeps the original text. Works for every language (Unicode punctuation classes).
+const speakText = t => String(t)
+  .replace(/(\p{L})['’](\p{L})/gu, "$1$2")   // keep contractions like don't as one word
+  .replace(/[\p{P}\p{S}]+/gu, " ")
+  .replace(/\s+/g, " ").trim();
 function speakFrom(idx) {
   const my = ++runId;
   speaking = { idx };
@@ -1903,7 +1909,7 @@ function speakFrom(idx) {
       node.classList.add("speaking");
       node.scrollIntoView({ block: "center", behavior: "smooth" });
     }
-    const u = new SpeechSynthesisUtterance(vs[i]);
+    const u = new SpeechSynthesisUtterance(speakText(vs[i]));
     currentU = u;
     u.rate = rate;
     const voice = pickVoice();
