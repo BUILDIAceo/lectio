@@ -344,7 +344,12 @@ const MFA = {
     host.replaceChildren();
     const msg = document.createElement('p'); msg.className = 'note'; msg.textContent = 'Setting up…';
     host.append(msg);
-    const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Lectio ' + new Date().toISOString().slice(0, 10) });
+    // Clear out earlier set-ups that were never finished, then enroll with a unique name
+    const { data: list } = await client.auth.mfa.listFactors();
+    for (const f of ((list && list.totp) || []).filter(x => x.status === 'unverified')) {
+      await client.auth.mfa.unenroll({ factorId: f.id });
+    }
+    const { data, error } = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Lectio ' + Date.now() });
     if (error) { msg.textContent = error.message; return; }
     host.replaceChildren();
     const h = document.createElement('h2'); h.textContent = 'Set up two-step verification';
