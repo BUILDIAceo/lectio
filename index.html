@@ -2632,15 +2632,36 @@ function nextAt(hhmm) {
   if (d <= new Date()) d.setDate(d.getDate() + 1);
   return d;
 }
+// Shows a reminder through the service worker, which works on phones and installed apps (a plain page notification does not).
+function showPrayerNote(p, key) {
+  if (!canNotify() || Notification.permission !== "granted") return;
+  const opts = { body: p.text.slice(0, 140) + "…", tag: "prayer-" + key, icon: "icon-192.png", badge: "icon-192.png", data: { url: "/" } };
+  const fallback = () => { try { new Notification(p.title, opts); } catch {} };
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+    navigator.serviceWorker.getRegistration().then(reg => reg ? reg.showNotification(p.title, opts) : fallback()).catch(fallback);
+  } else fallback();
+}
+// The day each reminder was last shown, so a reminder missed while the app was closed is shown once when you open it.
+const shownKey = () => store.get("scripture-remind-shown", {});
 function fireReminder(key) {
   const p = key === "morning" ? PRAYERS[1] : PRAYERS[2];
-  try {
-    if (canNotify() && Notification.permission === "granted") {
-      new Notification(p.title, { body: p.text.slice(0, 140) + "…", tag: "prayer-" + key });
-    }
-  } catch {}
+  showPrayerNote(p, key);
+  const shown = shownKey(); shown[key] = dayKey(new Date()); store.set("scripture-remind-shown", shown);
   scheduleReminders();
 }
+// Shows any reminder whose time has passed today and has not been shown yet.
+function catchUpReminders() {
+  if (!canNotify() || Notification.permission !== "granted") return;
+  const now = new Date(), shown = shownKey();
+  ["morning", "evening"].forEach(key => {
+    const r = remind[key];
+    if (!r || !r.on || shown[key] === dayKey(now)) return;
+    const [h, m] = r.time.split(":").map(Number);
+    const due = new Date(now); due.setHours(h, m, 0, 0);
+    if (due <= now) fireReminder(key);
+  });
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { catchUpReminders(); scheduleReminders(); } });
 function scheduleReminders() {
   remindTimers.forEach(clearTimeout);
   remindTimers = [];
@@ -4141,6 +4162,7 @@ let shownDay = todayStr();
 setInterval(() => { if (todayStr() !== shownDay) { shownDay = todayStr(); render(); } }, 60000);
 
 scheduleReminders();
+catchUpReminders();
 if (remind.morning.on || remind.evening.on) askNotifyOnFirstTap();
 loadClaude();
 render();

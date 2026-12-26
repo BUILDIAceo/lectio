@@ -30,3 +30,12 @@ self.addEventListener("fetch", e => {
     return r;
   })));
 });
+
+// Tapping a prayer reminder opens Scripture (or brings it to the front).
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    const open = list.find(c => c.url.startsWith(self.location.origin));
+    return open ? open.focus() : self.clients.openWindow("/");
+  }));
+});
