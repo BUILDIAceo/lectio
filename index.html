@@ -1274,6 +1274,13 @@ async function switchForTradition(t, done) {
       if (!err && traditionSupported(t)) { found = "api:" + x.id; break; }
     }
   } catch (e) { /* offline or catalogue failed: fall back below */ }
+  // No Ge'ez-language Bible is available, so the Ge'ez tradition uses the Amharic Bible (Ethiopian language) for now.
+  if (!found && t === "ethiopian") {
+    try {
+      const am = (await loadCatalogue()).find(x => x.language === "amh");
+      if (am) { registerApi(am.id, am); found = "api:" + am.id; alert("No Ge'ez-language Bible is available yet, so this uses the Amharic Bible. Its Ge'ez extra books are not included."); }
+    } catch (e) { /* fall through */ }
+  }
   toast.remove();
   if (found) { useTranslation(found, () => done && done(true)); return; }
   useTranslation(prevKey, () => done && done(false));
@@ -2773,8 +2780,7 @@ const STUDY_SUBJECTS = [
   "Islam: the Hajj", "Islam: Ramadan and fasting", "Islam: the Prophet Muhammad", "Islam: angels and the unseen",
   "Judaism: the Passover", "Judaism: Bar and Bat Mitzvah", "Hinduism: the Trimurti", "Hinduism: ahimsa (non-violence)",
   "Buddhism: the three jewels", "Buddhism: the five precepts",
-  "Judaism: the Shema", "Hinduism: the Ramayana", "Buddhism: the Dhammapada", "Sikhism: the Golden Temple",
-  "Religion and wealth", "Religion and the environment: Eco-theology", "Religion and marriage", "Gender and religion", "Sikhism: the five Ks"
+  "Judaism: the Shema", "Hinduism: the Ramayana", "Buddhism: the Dhammapada", "Sikhism: the Golden Temple",  "Religion and wealth", "Religion and the environment: Eco-theology", "Religion and marriage", "Gender and religion", "Sikhism: the five Ks"
 ];
 let studySubject = null;
 function renderSubjects(main) {
