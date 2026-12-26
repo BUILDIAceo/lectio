@@ -2782,11 +2782,21 @@ function renderSubjects(main) {
     b.onclick = () => { studySubject = name; render(); };
     grid.append(b);
   });
+  // Any topic can be typed: if nothing in the list matches, offer to study what was typed.
+  const typed = el("div", "subject-typed");
   search.oninput = () => {
-    const q = search.value.trim().toLowerCase();
-    grid.querySelectorAll(".opt").forEach(b => { b.hidden = !!q && !b.dataset.name.includes(q); });
+    const raw = search.value.trim();
+    const q = raw.toLowerCase();
+    let matches = 0;
+    grid.querySelectorAll(".opt").forEach(b => { const hit = !q || b.dataset.name.includes(q); b.hidden = !hit; if (hit) matches++; });
+    typed.replaceChildren();
+    if (q && matches === 0 && raw.length >= 3) {
+      const go = el("button", "btn", "Study \u201C" + raw + "\u201D"); go.type = "button";
+      go.onclick = () => { studySubject = raw; render(); };
+      typed.append(go);
+    }
   };
-  main.append(search, grid);
+  main.append(search, typed, grid);
   if (!studySubject) return;
 
   const topic = el("section", "glass card study-card");
