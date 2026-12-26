@@ -3136,6 +3136,13 @@ function safetyFolder(msg) {
   return folder;
 }
 
+// Post text: **bold**, *italic*, and # / ## / ### headings, the same as the overviews. Plain text still works.
+function formatBody(text) {
+  const d = el("div", "comm-body post-text");
+  renderOverview(d, String(text || ""));
+  return d;
+}
+
 // ---------- Profile pages: opened only from a picture on a post ----------
 let communityProfile = null;
 function openProfile(uid) { communityProfile = uid; render(); }
@@ -3226,7 +3233,7 @@ async function renderProfile(main, uid) {
       const item = el("article", "profile-post");
       const top = el("div", "comm-top");
       top.append(el("span", "comm-name", displayName(uid)), el("span", "comm-time", timeAgo(r.created_at)));
-      item.append(top, el("p", "comm-body", r.body));
+      item.append(top, formatBody(r.body));
       feed.append(item);
     });
     folderTab.textContent = displayName(uid);
@@ -3457,7 +3464,7 @@ function renderCommunity(main) {
       };
       top.append(adel);
     }
-    body.append(top, el("p", "comm-body", r.body));
+    body.append(top, formatBody(r.body));
     const av = avatarEl(r.user_id, size);
     av.classList.add("av-link");
     av.tabIndex = 0; av.setAttribute("role", "button"); av.setAttribute("aria-label", "View profile");
