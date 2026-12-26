@@ -1749,8 +1749,7 @@ function renderTabs() {
   segmented($("tabs"), TABS, view.tab, key => setView({ tab: key }));
   document.querySelectorAll("#tabs .tab").forEach(b => {
     const label = (TABS.find(x => x[0] === b.dataset.key) || [])[1] || "";
-    b.textContent = label;
-    if (gateLocked()) b.append(lockIcon());
+    b.textContent = label; // no padlock icons: every tab can be browsed while locked
   });
 }
 // A small padlock drawn in SVG, shown on locked tabs.
@@ -3581,6 +3580,12 @@ function renderSettings(main) {
     gateOn() ? "on" : "off",
     key => { store.set("lectio-gate", key === "on"); render(); }));
   const g = goal();
+  if (gateOn() && unlocked()) {
+    // Lock again now: clears today's prayer step (the reading record stays), so the app and other sites lock again.
+    const relock = el("button", "btn ghost", "Lock again now"); relock.type = "button"; relock.style.justifySelf = "start";
+    relock.onclick = () => { store.set("lectio-prayed", ""); render(); };
+    main.append(relock);
+  }
   main.append(optGroup("Unlock by",
     [["chapters", "Chapters read today"], ["books", "Whole books finished today"]],
     g.unit,
@@ -3835,11 +3840,6 @@ function renderMarks(main) {
 function render() {
   if (view.tab !== "community") communityProfile = null;
   { const m = $("main"); if (m) m.dir = (TRANSLATIONS[trKey] && TRANSLATIONS[trKey].dir) || "ltr"; }
-  // While locked, the app stays on the reading goal, or on Pray once the reading is done.
-  if (gateLocked()) {
-    const want = readMet() ? "pray" : "bible";
-    if (view.tab !== want) { view.tab = want; saveView(); }
-  }
   store.set("lectio-unlocked", unlocked() ? todayStr() : null); // read by the Chrome extension
   renderTabs();
   renderSubTabs();
